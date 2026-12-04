@@ -14,14 +14,14 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 
-class CrashReportingTest {
+class CrashReportingManagerTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
     @Test
     fun `starts Sentry when crash reporting is on`() = runTest {
         val controller = RecordingSentryController()
-        createCrashReporting(MutableStateFlow(settings(crashReporting = true)), controller, backgroundScope)
+        createCrashReportingManager(MutableStateFlow(settings(crashReporting = true)), controller, backgroundScope)
             .start()
         runCurrent()
 
@@ -32,7 +32,7 @@ class CrashReportingTest {
     fun `stops Sentry when the switch is turned off and starts it again when turned on`() = runTest {
         val controller = RecordingSentryController()
         val flow = MutableStateFlow(settings(crashReporting = true))
-        createCrashReporting(flow, controller, backgroundScope).start()
+        createCrashReportingManager(flow, controller, backgroundScope).start()
         runCurrent()
 
         // StateFlow conflates: let the collector see each value before setting the next.
@@ -48,7 +48,7 @@ class CrashReportingTest {
     fun `ignores changes to other privacy settings`() = runTest {
         val controller = RecordingSentryController()
         val flow = MutableStateFlow(settings(crashReporting = true))
-        createCrashReporting(flow, controller, backgroundScope).start()
+        createCrashReportingManager(flow, controller, backgroundScope).start()
         runCurrent()
 
         flow.value = settings(crashReporting = true).copy(onlineMapEnabled = false)
@@ -60,11 +60,11 @@ class CrashReportingTest {
     @Test
     fun `stops Sentry without starting it when crash reporting is off`() = runTest {
         val controller = RecordingSentryController()
-        createCrashReporting(
+        createCrashReportingManager(
             MutableStateFlow(settings(crashReporting = false)),
             controller,
             backgroundScope,
-            mirrorEnabled = false
+            sharedPreferencesEnabled = false
         ).start()
         runCurrent()
 
@@ -72,12 +72,12 @@ class CrashReportingTest {
     }
 
     @Test
-    fun `starts Sentry from the mirror before reading the database`() = runTest {
+    fun `starts Sentry from the sharedPreferences before reading the database`() = runTest {
         val controller = RecordingSentryController()
-        createCrashReporting(MutableStateFlow(settings(crashReporting = true)), controller, backgroundScope)
+        createCrashReportingManager(MutableStateFlow(settings(crashReporting = true)), controller, backgroundScope)
             .start()
 
-        // Nothing has collected the database flow yet: the start came from the mirror.
+        // Nothing has collected the database flow yet: the start came from the sharedPreferences.
         assertEquals(listOf("start"), controller.calls)
 
         runCurrent()
@@ -87,13 +87,13 @@ class CrashReportingTest {
     }
 
     @Test
-    fun `waits for the database when the mirror says crash reporting is off`() = runTest {
+    fun `waits for the database when the sharedPreferences says crash reporting is off`() = runTest {
         val controller = RecordingSentryController()
-        createCrashReporting(
+        createCrashReportingManager(
             MutableStateFlow(settings(crashReporting = true)),
             controller,
             backgroundScope,
-            mirrorEnabled = false
+            sharedPreferencesEnabled = false
         ).start()
 
         assertEquals(emptyList<String>(), controller.calls)
@@ -104,9 +104,9 @@ class CrashReportingTest {
     }
 
     @Test
-    fun `stops Sentry started from the mirror when the database says off`() = runTest {
+    fun `stops Sentry started from the sharedPreferences when the database says off`() = runTest {
         val controller = RecordingSentryController()
-        createCrashReporting(MutableStateFlow(settings(crashReporting = false)), controller, backgroundScope)
+        createCrashReportingManager(MutableStateFlow(settings(crashReporting = false)), controller, backgroundScope)
             .start()
         runCurrent()
 
@@ -114,10 +114,10 @@ class CrashReportingTest {
     }
 
     @Test
-    fun `writes every database value into the mirror`() = runTest {
-        val mirrorRef = MockReferenceHolder<CrashReportingMirror>()
+    fun `writes every database value into CrashReportingSharedPreferences`() = runTest {
+        val sharedPreferencesRef = MockReferenceHolder<CrashReportingSharedPreferences>()
         val flow = MutableStateFlow(settings(crashReporting = true))
-        createCrashReporting(flow, RecordingSentryController(), backgroundScope, mirrorRef = mirrorRef).start()
+        createCrashReportingManager(flow, RecordingSentryController(), backgroundScope, sharedPreferencesRef = sharedPreferencesRef).start()
         runCurrent()
 
         flow.value = settings(crashReporting = false)
@@ -125,30 +125,30 @@ class CrashReportingTest {
         flow.value = settings(crashReporting = true)
         runCurrent()
 
-        val mirror = requireNotNull(mirrorRef.value)
-        inOrder(mirror) {
-            verify(mirror).setEnabled(true)
-            verify(mirror).setEnabled(false)
-            verify(mirror).setEnabled(true)
+        val sharedPreferences = requireNotNull(sharedPreferencesRef.value)
+        inOrder(sharedPreferences) {
+            verify(sharedPreferences).setEnabled(true)
+            verify(sharedPreferences).setEnabled(false)
+            verify(sharedPreferences).setEnabled(true)
         }
     }
 
-    private fun createCrashReporting(
+    private fun createCrashReportingManager(
         settings: MutableStateFlow<PrivacySettings>,
         controller: SentryController,
         scope: CoroutineScope,
-        mirrorEnabled: Boolean = true,
-        mirrorRef: MockReferenceHolder<CrashReportingMirror>? = null
-    ): CrashReporting {
+        sharedPreferencesEnabled: Boolean = true,
+        sharedPreferencesRef: MockReferenceHolder<CrashReportingSharedPreferences>? = null
+    ): CrashReportingManager {
         val privacyPreferences = mock<PrivacyPreferences> {
             on { this.settings } doReturn settings
         }
-        val mirror = mock<CrashReportingMirror> {
-            on { isEnabled() } doReturn mirrorEnabled
+        val sharedPreferences = mock<CrashReportingSharedPreferences> {
+            on { isEnabled() } doReturn sharedPreferencesEnabled
         }
-        mirrorRef?.value = mirror
+        sharedPreferencesRef?.value = sharedPreferences
         val dispatchers = DispatcherProvider(io = mainDispatcherRule.dispatcher, main = mainDispatcherRule.dispatcher)
-        return CrashReporting(privacyPreferences, controller, mirror, dispatchers, scope)
+        return CrashReportingManager(privacyPreferences, controller, sharedPreferences, dispatchers, scope)
     }
 
     private fun settings(crashReporting: Boolean) = PrivacySettings(

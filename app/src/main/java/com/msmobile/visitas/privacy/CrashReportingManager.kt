@@ -16,29 +16,30 @@ import javax.inject.Singleton
  * Keeps Sentry running only while the user allows crash reporting.
  *
  * The switch lives in the database, but opening the database runs Room's migrations, and a crash
- * there must be reported too. So [start] first reads [CrashReportingMirror], a copy kept outside the
- * database, and starts Sentry right away if it allows; then it follows the database value, copying
- * it into the mirror and starting or stopping Sentry when it differs from what was applied.
+ * there must be reported too. So [start] first reads [CrashReportingSharedPreferences], a copy
+ * kept outside the database, and starts Sentry right away if it allows; then it follows the
+ * database value, copying it into that copy and starting or stopping Sentry when it differs from
+ * what was applied.
  */
 @Singleton
-class CrashReporting @Inject constructor(
+class CrashReportingManager @Inject constructor(
     private val privacyPreferences: PrivacyPreferences,
     private val sentryController: SentryController,
-    private val mirror: CrashReportingMirror,
+    private val crashReportingSharedPreferences: CrashReportingSharedPreferences,
     private val dispatchers: DispatcherProvider,
     @param:ApplicationScope private val scope: CoroutineScope
 ) {
     /** Call on the main thread before anything touches the database. */
     fun start(): Job {
-        val startedFromMirror = mirror.isEnabled()
-        if (startedFromMirror) sentryController.start()
-        var applied: Boolean? = if (startedFromMirror) true else null
+        val startedFromSharedPreferences = crashReportingSharedPreferences.isEnabled()
+        if (startedFromSharedPreferences) sentryController.start()
+        var applied: Boolean? = if (startedFromSharedPreferences) true else null
 
         return privacyPreferences.settings
             .map { it.crashReportingEnabled }
             .distinctUntilChanged()
             .onEach { enabled ->
-                mirror.setEnabled(enabled)
+                crashReportingSharedPreferences.setEnabled(enabled)
                 if (enabled == applied) return@onEach
                 applied = enabled
                 if (enabled) {

@@ -5,10 +5,10 @@ import androidx.core.content.edit
 
 /**
  * A copy of the crash reporting switch that can be read before the database opens, so Sentry can
- * start before Room runs its migrations. The database stays the source of truth: [CrashReporting]
- * writes every value it reads there into this mirror.
+ * start before Room runs its migrations. The database stays the source of truth:
+ * [CrashReportingManager] writes every value it reads there into this copy.
  */
-class CrashReportingMirror(private val preferences: SharedPreferences) {
+class CrashReportingSharedPreferences(private val preferences: SharedPreferences) {
     /** The last value written, or true if none was: a switch never chosen behaves as on. */
     fun isEnabled(): Boolean = preferences.getBoolean(KEY_CRASH_REPORTING_ENABLED, true)
 

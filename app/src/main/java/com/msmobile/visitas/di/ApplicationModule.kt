@@ -17,7 +17,7 @@ import com.msmobile.visitas.householder.HouseholderRepository
 import com.msmobile.visitas.preference.PreferenceDao
 import com.msmobile.visitas.preference.PreferenceRepository
 import com.msmobile.visitas.privacy.AndroidSentryController
-import com.msmobile.visitas.privacy.CrashReportingMirror
+import com.msmobile.visitas.privacy.CrashReportingSharedPreferences
 import com.msmobile.visitas.privacy.SentryController
 import com.msmobile.visitas.serialization.LocalDateTimeAdapter
 import com.msmobile.visitas.serialization.SerializationFactory
@@ -187,8 +187,12 @@ class ApplicationModule {
 
     @Singleton
     @Provides
-    fun crashReportingMirror(@ApplicationContext context: Context): CrashReportingMirror {
-        return CrashReportingMirror(context.getSharedPreferences("privacy", Context.MODE_PRIVATE))
+    fun crashReportingSharedPreferences(
+        @ApplicationContext context: Context
+    ): CrashReportingSharedPreferences {
+        return CrashReportingSharedPreferences(
+            context.getSharedPreferences("privacy", Context.MODE_PRIVATE)
+        )
     }
 
     @Singleton

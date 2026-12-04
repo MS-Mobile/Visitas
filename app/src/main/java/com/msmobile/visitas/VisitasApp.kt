@@ -4,7 +4,7 @@ import android.app.Application
 import androidx.appfunctions.service.AppFunctionConfiguration
 import com.msmobile.visitas.appfunctions.VisitAppFunctions
 import com.msmobile.visitas.householder.HouseholderLocalityBackfill
-import com.msmobile.visitas.privacy.CrashReporting
+import com.msmobile.visitas.privacy.CrashReportingManager
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 
@@ -15,7 +15,7 @@ class VisitasApp : Application(), AppFunctionConfiguration.Provider {
 
     @Inject lateinit var householderLocalityBackfill: HouseholderLocalityBackfill
 
-    @Inject lateinit var crashReporting: CrashReporting
+    @Inject lateinit var crashReportingManager: CrashReportingManager
 
     override val appFunctionConfiguration: AppFunctionConfiguration
         get() = AppFunctionConfiguration.Builder()
@@ -25,7 +25,7 @@ class VisitasApp : Application(), AppFunctionConfiguration.Provider {
     override fun onCreate() {
         super.onCreate()
         // First, before anything opens the database: a crash in a Room migration must be reported.
-        crashReporting.start()
+        crashReportingManager.start()
         householderLocalityBackfill.start()
     }
 }

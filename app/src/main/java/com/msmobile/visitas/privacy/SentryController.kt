@@ -5,7 +5,7 @@ import com.msmobile.visitas.BuildConfig
 import io.sentry.Sentry
 import io.sentry.android.core.SentryAndroid
 
-/** Starts and stops the Sentry SDK. An interface so [CrashReporting] can be tested without it. */
+/** Starts and stops the Sentry SDK. An interface so [CrashReportingManager] can be tested without it. */
 interface SentryController {
     fun start()
     fun stop()
