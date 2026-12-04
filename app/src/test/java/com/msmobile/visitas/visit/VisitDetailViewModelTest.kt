@@ -9,6 +9,8 @@ import com.msmobile.visitas.preference.Preference
 import com.msmobile.visitas.preference.PreferenceRepository
 import com.msmobile.visitas.preference.preferredCalendar
 import com.msmobile.visitas.preference.withPreferredCalendar
+import com.msmobile.visitas.privacy.PrivacyPreferences
+import com.msmobile.visitas.privacy.PrivacySettings
 import com.msmobile.visitas.util.AddressProvider
 import com.msmobile.visitas.util.CalendarEventManager
 import com.msmobile.visitas.util.CalendarIdentity
@@ -17,6 +19,7 @@ import com.msmobile.visitas.util.ClipboardHandler
 import com.msmobile.visitas.util.DateTimeProvider
 import com.msmobile.visitas.util.DispatcherProvider
 import com.msmobile.visitas.util.IdProvider
+import com.msmobile.visitas.util.LatLong
 import com.msmobile.visitas.util.LatLongParser
 import com.msmobile.visitas.util.MainDispatcherRule
 import com.msmobile.visitas.util.MockReferenceHolder
@@ -1483,6 +1486,56 @@ class VisitDetailViewModelTest {
     }
 
     @Test
+    fun `LoadAddressClicked with address lookup off stores the coordinates without geocoding`() {
+        // Arrange
+        val addressRef = MockReferenceHolder<AddressProvider>()
+        val viewModel = createViewModel(
+            addressLookupEnabled = false,
+            currentLatLong = LatLong(latitude = -28.66, longitude = -49.42),
+            addressProviderRef = addressRef
+        )
+        viewModel.onEvent(VisitDetailViewModel.UiEvent.ViewCreated(householderId = HOUSEHOLDER_ID))
+
+        // Act
+        viewModel.onEvent(VisitDetailViewModel.UiEvent.LoadAddressClicked)
+        mainDispatcherRule.dispatcher.scheduler.advanceUntilIdle()
+
+        // Assert
+        val state = viewModel.uiState.value
+        assertEquals(-28.66, state.householder.editable.addressLatitude)
+        assertEquals(-49.42, state.householder.editable.addressLongitude)
+        assertFalse(state.householder.isLoadingAddress)
+        assertEquals(VisitDetailViewModel.UiEventState.AddressLookupDisabled, state.eventState)
+        verifyBlocking(requireNotNull(addressRef.value), never()) { getAddressListFromCurrentLocation() }
+    }
+
+    @Test
+    fun `LookUpAddressFromLatLongClicked with address lookup off keeps the coordinates and skips Google`() {
+        // Arrange
+        val addressRef = MockReferenceHolder<AddressProvider>()
+        val viewModel = createViewModel(
+            addressLookupEnabled = false,
+            useRealLatLongParser = true,
+            addressProviderRef = addressRef
+        )
+        viewModel.onEvent(VisitDetailViewModel.UiEvent.ViewCreated(householderId = HOUSEHOLDER_ID))
+        viewModel.onEvent(
+            VisitDetailViewModel.UiEvent.HouseholderAddressChanged("$LOOKUP_LATITUDE,$LOOKUP_LONGITUDE")
+        )
+
+        // Act
+        viewModel.onEvent(VisitDetailViewModel.UiEvent.LookUpAddressFromLatLongClicked)
+        mainDispatcherRule.dispatcher.scheduler.advanceUntilIdle()
+
+        // Assert
+        val state = viewModel.uiState.value
+        assertEquals(LOOKUP_LATITUDE, state.householder.editable.addressLatitude)
+        assertFalse(state.householder.isLoadingAddress)
+        assertEquals(VisitDetailViewModel.UiEventState.AddressLookupDisabled, state.eventState)
+        verifyBlocking(requireNotNull(addressRef.value), never()) { getAddressFromLatLong(any(), any()) }
+    }
+
+    @Test
     fun `clearing the address clears its neighborhood and city`() {
         // Arrange
         val viewModel = createViewModel(
@@ -1529,7 +1582,11 @@ class VisitDetailViewModelTest {
         savedPreferredCalendar: CalendarIdentity? = null,
         preferenceRepositoryRef: MockReferenceHolder<PreferenceRepository>? = null,
         syncVisitCalendarEventRef: MockReferenceHolder<SyncVisitCalendarEventUseCase>? = null,
-        uniqueGeneratedIds: Boolean = false
+        uniqueGeneratedIds: Boolean = false,
+        addressLookupEnabled: Boolean = true,
+        currentLatLong: LatLong? = null,
+        hasLocationPermission: Boolean = true,
+        addressProviderRef: MockReferenceHolder<AddressProvider>? = null
     ): VisitDetailViewModel {
         val dispatchers = DispatcherProvider(
             io = mainDispatcherRule.dispatcher
@@ -1589,6 +1646,16 @@ class VisitDetailViewModelTest {
 
         val addressProvider = mock<AddressProvider> {
             onBlocking { getAddressFromLatLong(any(), any()) } doReturn addressFromLatLong
+            onBlocking { getCurrentLatLong() } doReturn currentLatLong
+        }
+        addressProviderRef?.value = addressProvider
+        val privacyPreferences = mock<PrivacyPreferences> {
+            onBlocking { get() } doReturn PrivacySettings(
+                crashReportingEnabled = true,
+                addressLookupEnabled = addressLookupEnabled,
+                onlineMapEnabled = true,
+                hasSeenPrivacyNotice = true
+            )
         }
         val idProvider = mock<IdProvider> {
             if (uniqueGeneratedIds) {
@@ -1599,7 +1666,7 @@ class VisitDetailViewModelTest {
             }
         }
         val permissionChecker = mock<PermissionChecker> {
-            on { hasPermissions(any(), any()) } doReturn false
+            on { hasPermissions(any(), any()) } doReturn hasLocationPermission
         }
         val calendarEventManager = mock<CalendarEventManager> {
             on { hasCalendarPermission() } doReturn false
@@ -1644,7 +1711,8 @@ class VisitDetailViewModelTest {
             latLongParser = latLongParser,
             clipboardHandler = clipboardHandler,
             visitDataFormatter = visitDataFormatter,
-            urlUtil = urlUtil
+            urlUtil = urlUtil,
+            privacyPreferences = privacyPreferences
         )
     }
 

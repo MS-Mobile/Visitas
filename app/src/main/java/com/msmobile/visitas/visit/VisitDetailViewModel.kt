@@ -12,6 +12,7 @@ import com.msmobile.visitas.householder.Householder
 import com.msmobile.visitas.householder.HouseholderRepository
 import com.msmobile.visitas.householder.HouseholderSnapshot
 import com.msmobile.visitas.preference.PreferenceRepository
+import com.msmobile.visitas.privacy.PrivacyPreferences
 import com.msmobile.visitas.util.AddressProvider
 import com.msmobile.visitas.util.CalendarEventManager
 import com.msmobile.visitas.util.ClipboardHandler
@@ -57,7 +58,8 @@ class VisitDetailViewModel
     private val latLongParser: LatLongParser,
     private val clipboardHandler: ClipboardHandler,
     private val visitDataFormatter: VisitDataFormatter,
-    private val urlUtil: UrlUtil
+    private val urlUtil: UrlUtil,
+    private val privacyPreferences: PrivacyPreferences
 ) : ViewModel() {
     private val didEditableDataChange: Boolean
         get() {
@@ -233,6 +235,15 @@ class VisitDetailViewModel
         }
 
         viewModelScope.launch(dispatchers.io) {
+            if (!privacyPreferences.get().addressLookupEnabled) {
+                newState {
+                    copy(
+                        householder = householder.copy(isLoadingAddress = false),
+                        eventState = UiEventState.AddressLookupDisabled
+                    )
+                }
+                return@launch
+            }
             val addressInfo = addressProvider.getAddressFromLatLong(
                 latLong.latitude,
                 latLong.longitude
@@ -276,6 +287,31 @@ class VisitDetailViewModel
             )
         }
         viewModelScope.launch(dispatchers.io) {
+            if (!privacyPreferences.get().addressLookupEnabled) {
+                val latLong = addressProvider.getCurrentLatLong()
+                newState {
+                    if (latLong == null) {
+                        copy(
+                            householder = householder.copy(isLoadingAddress = false),
+                            eventState = UiEventState.NoAddressFound
+                        )
+                    } else {
+                        copy(
+                            householder = householder.copy(
+                                editable = householder.editable.copy(
+                                    addressLatitude = latLong.latitude,
+                                    addressLongitude = latLong.longitude,
+                                    neighborhood = null,
+                                    city = null
+                                ),
+                                isLoadingAddress = false
+                            ),
+                            eventState = UiEventState.AddressLookupDisabled
+                        )
+                    }
+                }
+                return@launch
+            }
             val addressList = addressProvider.getAddressListFromCurrentLocation()
             val addressInfo = addressList.firstOrNull()
             newState {
@@ -1677,6 +1713,8 @@ class VisitDetailViewModel
     sealed class UiEventState {
         data object Idle : UiEventState()
         data object NoAddressFound : UiEventState()
+
+        data object AddressLookupDisabled : UiEventState()
         data object Saving : UiEventState()
         data object SaveSucceeded : UiEventState()
         data object ValidationError : UiEventState()

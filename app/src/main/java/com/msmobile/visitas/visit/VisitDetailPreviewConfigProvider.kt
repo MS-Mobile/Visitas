@@ -271,6 +271,16 @@ internal class VisitDetailPreviewConfigProvider :
             ),
             isDarkMode = false,
         ),
+        VisitDetailPreviewConfig(
+            configName = "Address Lookup Disabled Snackbar",
+            mainActivityUiState = previewMainActivityUiState,
+            householderId = UUID.randomUUID(),
+            uiState = previewVisitDetailUiState.copy(
+                visitList = listOf(previewFirstVisitUiState),
+                eventState = VisitDetailViewModel.UiEventState.AddressLookupDisabled
+            ),
+            isDarkMode = false
+        ),
     )
 
     override fun getDisplayName(index: Int): String {

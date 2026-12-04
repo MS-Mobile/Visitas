@@ -38,6 +38,12 @@ class AddressProvider(
         }
     }
 
+    /** The device's current position, without asking a geocoder for its address. */
+    suspend fun getCurrentLatLong(): LatLong? {
+        val location = getCurrentLocationWithRetry() ?: return null
+        return LatLong(latitude = location.latitude, longitude = location.longitude)
+    }
+
     /** Wraps the static [Geocoder.isPresent] so callers stay mockable. */
     fun isGeocoderAvailable(): Boolean = Geocoder.isPresent()
 

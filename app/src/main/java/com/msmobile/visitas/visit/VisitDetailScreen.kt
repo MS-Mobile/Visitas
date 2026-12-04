@@ -1193,8 +1193,19 @@ private fun StateHandler(
         }
 
         is VisitDetailViewModel.UiEventState.NoAddressFound -> {
-            NoAddressFoundSnackbar(
+            AddressMessageSnackbar(
                 modifier = Modifier.snackbarPadding(),
+                message = stringResource(R.string.houlseholder_no_address_found),
+                onSnackbarDismissed = {
+                    onEvent(VisitDetailViewModel.UiEvent.SnackbarDismissed)
+                }
+            )
+        }
+
+        is VisitDetailViewModel.UiEventState.AddressLookupDisabled -> {
+            AddressMessageSnackbar(
+                modifier = Modifier.snackbarPadding(),
+                message = stringResource(R.string.address_lookup_disabled_message),
                 onSnackbarDismissed = {
                     onEvent(VisitDetailViewModel.UiEvent.SnackbarDismissed)
                 }
@@ -1246,8 +1257,9 @@ private fun DeleteMessage(onEvent: (VisitDetailViewModel.UiEvent) -> Unit) {
 }
 
 @Composable
-private fun NoAddressFoundSnackbar(
+private fun AddressMessageSnackbar(
     modifier: Modifier,
+    message: String,
     onSnackbarDismissed: () -> Unit
 ) {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
@@ -1264,7 +1276,7 @@ private fun NoAddressFoundSnackbar(
                 }
             }) {
             Text(
-                text = stringResource(R.string.houlseholder_no_address_found),
+                text = message,
                 color = MaterialTheme.colorScheme.onSecondaryContainer
             )
         }
