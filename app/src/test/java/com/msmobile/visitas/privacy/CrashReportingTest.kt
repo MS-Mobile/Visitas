@@ -55,6 +55,16 @@ class CrashReportingTest {
         assertEquals(listOf("start"), controller.calls)
     }
 
+    @Test
+    fun `stops Sentry without starting it when crash reporting is off`() = runTest {
+        val controller = RecordingSentryController()
+        createCrashReporting(MutableStateFlow(settings(crashReporting = false)), controller, backgroundScope)
+            .start()
+        runCurrent()
+
+        assertEquals(listOf("stop"), controller.calls)
+    }
+
     private fun createCrashReporting(
         settings: MutableStateFlow<PrivacySettings>,
         controller: SentryController,

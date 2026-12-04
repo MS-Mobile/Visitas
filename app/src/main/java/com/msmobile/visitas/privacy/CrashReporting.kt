@@ -28,8 +28,11 @@ class CrashReporting @Inject constructor(
             .map { it.crashReportingEnabled }
             .distinctUntilChanged()
             .onEach { enabled ->
-                withContext(dispatchers.main) {
-                    if (enabled) sentryController.start() else sentryController.stop()
+                if (enabled) {
+                    withContext(dispatchers.main) { sentryController.start() }
+                } else {
+                    // Closing Sentry flushes and can block for seconds: keep it off the main thread.
+                    sentryController.stop()
                 }
             }
             .launchIn(scope)
