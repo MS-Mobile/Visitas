@@ -15,6 +15,7 @@
 - Unit tests: `@get:Rule val mainDispatcherRule = MainDispatcherRule()`; all mocks configured inside the factory function; `MockReferenceHolder<T>` to verify after creation; no `whenever` inside `@Test`.
 - Never call `Dispatchers.*`, `UUID.randomUUID()`, `LocalDate.now()` in DI classes — use the injected providers.
 - Dependencies only via `gradle/libs.versions.toml` (none are needed here).
+- **Every UI change gets a preview** so its screenshot renders: new screens get their own `@PreviewPhone` preview plus a `*ScreenshotTest`; changes to existing screens get a new variant **appended at the end** of that screen's `PreviewParameterProvider` (never edit the shared preview state). Then run `:app:updateDebugScreenshotTest` and commit the new reference PNGs with the task.
 - Run Gradle from the repo root `C:\Users\Fabricio\Projects\Visitas`.
 
 ---
@@ -1186,15 +1187,32 @@ Generalise the snackbar: rename `NoAddressFoundSnackbar` to `AddressMessageSnack
 
 If any other `when (eventState)` in the file is exhaustive, add `VisitDetailViewModel.UiEventState.AddressLookupDisabled` to its "do nothing" branch (the compiler lists them).
 
-- [ ] **Step 7: Run tests and build**
+- [ ] **Step 7: Preview variant (appended at the end of the provider)**
 
-Run: `./gradlew testDebugUnitTest --tests "com.msmobile.visitas.visit.VisitDetailViewModelTest" assembleDebug`
-Expected: PASS, BUILD SUCCESSFUL.
+In `app/src/main/java/com/msmobile/visitas/visit/VisitDetailPreviewConfigProvider.kt`, append after the last config ("Add visit to calendar message"):
 
-- [ ] **Step 8: Commit**
+```kotlin
+        VisitDetailPreviewConfig(
+            configName = "Address Lookup Disabled Snackbar",
+            mainActivityUiState = previewMainActivityUiState,
+            householderId = UUID.randomUUID(),
+            uiState = previewVisitDetailUiState.copy(
+                visitList = listOf(previewFirstVisitUiState),
+                eventState = VisitDetailViewModel.UiEventState.AddressLookupDisabled
+            ),
+            isDarkMode = false
+        ),
+```
+
+- [ ] **Step 8: Run tests, build and record the new reference**
+
+Run: `./gradlew testDebugUnitTest --tests "com.msmobile.visitas.visit.VisitDetailViewModelTest" assembleDebug :app:updateDebugScreenshotTest`
+Expected: PASS, BUILD SUCCESSFUL; `git status` shows only new PNGs for "Address Lookup Disabled Snackbar" under `app/src/screenshotTestDebug/reference/`. The "No Address Found Snackbar" reference must be unchanged (the snackbar was only renamed).
+
+- [ ] **Step 9: Commit**
 
 ```bash
-git add app/src/main/java/com/msmobile/visitas/util/AddressProvider.kt app/src/main/java/com/msmobile/visitas/visit/VisitDetailViewModel.kt app/src/main/java/com/msmobile/visitas/visit/VisitDetailScreen.kt app/src/test/java/com/msmobile/visitas/visit/VisitDetailViewModelTest.kt
+git add app/src/main/java/com/msmobile/visitas/util/AddressProvider.kt app/src/main/java/com/msmobile/visitas/visit app/src/test/java/com/msmobile/visitas/visit/VisitDetailViewModelTest.kt app/src/screenshotTestDebug/reference
 git commit -m "Skip Google address lookup when the user turned it off"
 ```
 
@@ -1392,15 +1410,31 @@ In `visitListTopBarActions(...)`, build the map action only when enabled:
 
 Then key the chrome on it so it updates: change `DisposableEffect(Unit) {` in `VisitListScreen` to `DisposableEffect(visitListUiState.isOnlineMapEnabled) {`.
 
-- [ ] **Step 6: Run tests and build**
+- [ ] **Step 6: Preview variant (appended at the end of the provider)**
 
-Run: `./gradlew testDebugUnitTest --tests "com.msmobile.visitas.visit.VisitListViewModelTest" assembleDebug`
-Expected: PASS, BUILD SUCCESSFUL.
+`VisitListScreenPreview` builds its top bar with `visitListTopBarActions(...)`, so the hidden map button shows in the screenshot. In `app/src/main/java/com/msmobile/visitas/visit/VisitListPreviewConfigProvider.kt`, append after the last config ("Pending visit menu expanded"):
 
-- [ ] **Step 7: Commit**
+```kotlin
+        VisitListPreviewConfig(
+            configName = "Online map off",
+            mainActivityUiState = previewMainActivityUiState,
+            summaryUiState = previewSummaryUiState,
+            // No map button in the top bar.
+            visitListUiState = previewVisitListUiState.copy(isOnlineMapEnabled = false)
+        ),
+```
+
+(Add the comma after the previous last entry.)
+
+- [ ] **Step 7: Run tests, build and record the new reference**
+
+Run: `./gradlew testDebugUnitTest --tests "com.msmobile.visitas.visit.VisitListViewModelTest" assembleDebug :app:updateDebugScreenshotTest`
+Expected: PASS, BUILD SUCCESSFUL; `git status` shows only new PNGs for "Online map off".
+
+- [ ] **Step 8: Commit**
 
 ```bash
-git add app/src/main/java/com/msmobile/visitas/visit/VisitListViewModel.kt app/src/main/java/com/msmobile/visitas/visit/VisitListScreen.kt app/src/test/java/com/msmobile/visitas/visit/VisitListViewModelTest.kt
+git add app/src/main/java/com/msmobile/visitas/visit app/src/test/java/com/msmobile/visitas/visit/VisitListViewModelTest.kt app/src/screenshotTestDebug/reference
 git commit -m "Hide the visits map while the online map is off"
 ```
 
@@ -2250,8 +2284,37 @@ In `SettingsPreviewConfigProvider.values`, append after the last config:
                     DataCounts(visits = 42, householders = 30, conversations = 18)
                 )
             )
+        ),
+        SettingsPreviewConfig(
+            configName = "Deleting All Data",
+            mainActivityUiState = previewMainActivityUiState,
+            uiState = SettingsDetailViewModel.UiState(
+                selectedMapEngine = VisitMapEngineOption.MapLibre,
+                versionName = APP_VERSION,
+                deleteAllDataState = SettingsDetailViewModel.DeleteAllDataState.Deleting
+            )
+        ),
+        SettingsPreviewConfig(
+            configName = "All Data Deleted Snackbar",
+            mainActivityUiState = previewMainActivityUiState,
+            uiState = SettingsDetailViewModel.UiState(
+                selectedMapEngine = VisitMapEngineOption.MapLibre,
+                versionName = APP_VERSION,
+                deleteAllDataState = SettingsDetailViewModel.DeleteAllDataState.Deleted
+            )
+        ),
+        SettingsPreviewConfig(
+            configName = "Delete All Data Failed Snackbar",
+            mainActivityUiState = previewMainActivityUiState,
+            uiState = SettingsDetailViewModel.UiState(
+                selectedMapEngine = VisitMapEngineOption.MapLibre,
+                versionName = APP_VERSION,
+                deleteAllDataState = SettingsDetailViewModel.DeleteAllDataState.Failed
+            )
         )
 ```
+
+The preview passes `onEvent = {}` and `onAllDataDeleted = {}`, so the `Deleted` / `Failed` `LaunchedEffect`s do nothing there and the snackbars stay on screen for the screenshot.
 
 (import `com.msmobile.visitas.privacy.DataCounts`).
 
