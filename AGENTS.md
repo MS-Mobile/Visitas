@@ -25,6 +25,7 @@ com.msmobile.visitas/
 ├── migration/      # Room migration objects (MIGRATION_1_2 … MIGRATION_5_6)
 ├── serialization/  # Moshi adapters (LocalDateTime, UUID, SerializationFactory)
 ├── preference/     # Single-row user preferences (Room entity)
+├── privacy/        # Privacy switches (PrivacyPreferences), crash-reporting gate, delete-all-data, policy screen, first-launch notice
 ├── navigation/     # AppDestination — Navigation 3 keys for every screen
 ├── di/             # ApplicationModule.kt
 ├── util/           # Helpers (StringResource, DispatcherProvider, BackupHandler, etc.)
