@@ -48,10 +48,11 @@ class PrivacyPreferences @Inject constructor(
     }
 
     private val Preference.privacySettings: PrivacySettings
+        // A switch the user never chose behaves as on.
         get() = PrivacySettings(
-            crashReportingEnabled = crashReportingEnabled,
-            addressLookupEnabled = addressLookupEnabled,
-            onlineMapEnabled = onlineMapEnabled,
+            crashReportingEnabled = crashReportingEnabled ?: true,
+            addressLookupEnabled = addressLookupEnabled ?: true,
+            onlineMapEnabled = onlineMapEnabled ?: true,
             hasSeenPrivacyNotice = hasSeenPrivacyNotice
         )
 }

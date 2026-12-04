@@ -38,6 +38,34 @@ class PrivacyPreferencesTest {
     }
 
     @Test
+    fun `settings treats switches the user never chose as on`() = runTest {
+        val privacyPreferences = createPrivacyPreferences(stored = basePreference)
+
+        assertEquals(
+            PrivacySettings(
+                crashReportingEnabled = true,
+                addressLookupEnabled = true,
+                onlineMapEnabled = true,
+                hasSeenPrivacyNotice = false
+            ),
+            privacyPreferences.settings.first()
+        )
+    }
+
+    @Test
+    fun `get keeps an explicit off choice`() = runTest {
+        val privacyPreferences = createPrivacyPreferences(
+            stored = basePreference.copy(crashReportingEnabled = false, onlineMapEnabled = false)
+        )
+
+        val settings = privacyPreferences.get()
+
+        assertEquals(false, settings.crashReportingEnabled)
+        assertEquals(true, settings.addressLookupEnabled)
+        assertEquals(false, settings.onlineMapEnabled)
+    }
+
+    @Test
     fun `setAddressLookupEnabled saves only that field`() = runTest {
         val repositoryRef = MockReferenceHolder<PreferenceRepository>()
         val privacyPreferences = createPrivacyPreferences(stored = basePreference, repositoryRef = repositoryRef)

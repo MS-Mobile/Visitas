@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.doReturn
@@ -24,9 +24,9 @@ class PreferenceRepositoryTest {
 
         val preference = repository.observe().first()
 
-        assertTrue(preference.crashReportingEnabled)
-        assertTrue(preference.addressLookupEnabled)
-        assertTrue(preference.onlineMapEnabled)
+        assertNull(preference.crashReportingEnabled)
+        assertNull(preference.addressLookupEnabled)
+        assertNull(preference.onlineMapEnabled)
         assertFalse(preference.hasSeenPrivacyNotice)
     }
 

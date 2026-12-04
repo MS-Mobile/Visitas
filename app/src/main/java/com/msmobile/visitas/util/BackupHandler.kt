@@ -5,6 +5,7 @@ import android.icu.text.SimpleDateFormat
 import android.net.Uri
 import androidx.core.content.FileProvider
 import com.msmobile.visitas.VisitasDatabase
+import com.msmobile.visitas.preference.restoredPreferences
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -131,8 +132,25 @@ class BackupHandler @Inject constructor(
     }
 
     private suspend fun VisitasDatabase.restoreDataFrom(backupDatabase: VisitasDatabase) {
+        // Read before clearing: privacy choices made on this device survive a backup that never
+        // made them (see restoredPreferences).
+        val currentPreference = this.preferenceDao().getPreference()
+
         // Clear all existing data
         this.clearAllTables()
+
+        // Copy preferences first (nothing references them) so the empty table that reads as
+        // "never chosen" is visible for as short a time as possible. The chosen calendar rides
+        // along safely because it is stored as an account identity, not a row id: on a device
+        // signed into the same account it resolves to the same calendar, and anywhere else it
+        // simply does not match and the app picks automatically.
+        val preferences = restoredPreferences(
+            backupRows = backupDatabase.preferenceDao().listAll(),
+            currentRow = currentPreference
+        )
+        preferences.forEach { preference ->
+            this.preferenceDao().save(preference)
+        }
 
         // Copy all householders first (visits depend on them via FK)
         val householders = backupDatabase.householderDao().listAll()
@@ -157,15 +175,6 @@ class BackupHandler @Inject constructor(
         val visits = backupDatabase.visitDao().listAll()
         visits.forEach { visit ->
             this.visitDao().save(visit)
-        }
-
-        // Copy all preferences. The chosen calendar rides along safely because it is stored as an
-        // account identity, not a row id: on a device signed into the same account it resolves to
-        // the same calendar, and anywhere else it simply does not match and the app picks
-        // automatically.
-        val preferences = backupDatabase.preferenceDao().listAll()
-        preferences.forEach { preference ->
-            this.preferenceDao().save(preference)
         }
     }
 
