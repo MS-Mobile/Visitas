@@ -2438,7 +2438,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -2452,6 +2451,8 @@ import androidx.compose.ui.unit.dp
 import com.msmobile.visitas.R
 import com.msmobile.visitas.ui.theme.PreviewPhone
 import com.msmobile.visitas.ui.theme.VisitasTheme
+import com.msmobile.visitas.ui.views.PreviewCompatModalSheet
+import com.msmobile.visitas.ui.views.PreviewOverlayHost
 
 /**
  * One-time explanation of what stays on the phone and what doesn't. Every way of closing it —
@@ -2464,7 +2465,9 @@ fun PrivacyNoticeSheet(
     onOpenPrivacySettings: () -> Unit,
     onReadPrivacyPolicy: () -> Unit
 ) {
-    ModalBottomSheet(
+    // PreviewCompatModalSheet, not ModalBottomSheet: the real sheet's window isn't painted in
+    // previews/screenshots.
+    PreviewCompatModalSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ) {
@@ -2522,9 +2525,11 @@ private fun PrivacyNoticeContent(
 @VisibleForTesting
 @PreviewPhone
 @Composable
-internal fun PrivacyNoticeContentPreview() {
+internal fun PrivacyNoticeSheetPreview() {
     VisitasTheme {
-        PrivacyNoticeContent(onDismiss = {}, onOpenPrivacySettings = {}, onReadPrivacyPolicy = {})
+        PreviewOverlayHost {
+            PrivacyNoticeSheet(onDismiss = {}, onOpenPrivacySettings = {}, onReadPrivacyPolicy = {})
+        }
     }
 }
 ```
@@ -2568,8 +2573,8 @@ class PrivacyNoticeSheetScreenshotTest {
     @PreviewTest
     @PreviewPhone
     @Composable
-    internal fun PrivacyNoticeContentPreviewTest() {
-        PrivacyNoticeContentPreview()
+    internal fun PrivacyNoticeSheetPreviewTest() {
+        PrivacyNoticeSheetPreview()
     }
 }
 ```

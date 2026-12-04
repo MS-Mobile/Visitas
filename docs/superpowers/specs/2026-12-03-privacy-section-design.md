@@ -118,7 +118,7 @@ Parts, in order:
 
 ## 4. First-launch notice
 
-- A `ModalBottomSheet` (`privacy/PrivacyNoticeSheet`) shown at app level in `Main.kt` whenever
+- A bottom sheet (`privacy/PrivacyNoticeSheet`, built on `ui/views/PreviewCompatModalSheet`) shown at app level in `Main.kt` whenever
   `hasSeenPrivacyNotice` is `false`. `MainActivityViewModel` holds the state, so it appears
   whichever tab or opened file the app starts on.
 - The value is read asynchronously from Room. `MainActivityViewModel` models it as
