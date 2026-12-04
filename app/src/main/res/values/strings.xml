@@ -87,8 +87,13 @@
     <string name="nearby_visit">(Nearby)</string>
     <string name="colon">: </string>
     <string name="settings_section_backup">Backup</string>
-    <string name="settings_section_map">Map settings</string>
+    <string name="settings_section_map">Map</string>
     <string name="settings_section_calendar">Calendar</string>
+    <string name="settings_privacy_summary">%1$d of %2$d online features on</string>
+    <string name="settings_backup_summary">Create a backup file or restore one</string>
+    <string name="settings_map_summary">Map engine: %1$s</string>
+    <string name="settings_calendar_summary_off">Visits are not added to a calendar</string>
+    <string name="settings_calendar_summary_on">Visits added to %1$s</string>
     <string name="settings_add_visits_to_calendar">Add visits to calendar</string>
     <string name="add_visit_to_calendar_message">Visits can be added to your calendar automatically.</string>
     <string name="learn_more">Learn more</string>

@@ -1,18 +1,10 @@
 package com.msmobile.visitas.settings
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.ActivityResultLauncher
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,243 +12,102 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.DateRange
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenu
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.PrivacyTip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.msmobile.visitas.AppScaffold
-import com.msmobile.visitas.navigation.AppDestination
-import com.msmobile.visitas.util.scaffold.AppScaffoldState
 import com.msmobile.visitas.R
-import com.msmobile.visitas.util.scaffold.TopNavigationAction
-import com.msmobile.visitas.util.scaffold.topNavigationActions
-import com.msmobile.visitas.extension.RequestCalendarPermission
-import com.msmobile.visitas.extension.showShareIntent
+import com.msmobile.visitas.navigation.AppDestination
 import com.msmobile.visitas.ui.theme.PreviewFoldable
-import com.msmobile.visitas.ui.views.PermissionRationaleSheet
 import com.msmobile.visitas.ui.theme.PreviewPhone
 import com.msmobile.visitas.ui.theme.VisitasTheme
-import com.msmobile.visitas.util.CalendarInfo
-import com.msmobile.visitas.util.borderPadding
-import com.msmobile.visitas.util.cardInnerPadding
-import com.msmobile.visitas.util.snackbarPadding
-import com.msmobile.visitas.visit.VisitMapEngineOption
-import java.time.Duration
-import kotlinx.coroutines.delay
+import com.msmobile.visitas.util.scaffold.AppScaffoldState
+import com.msmobile.visitas.util.scaffold.topNavigationActions
 
-private const val BACKUP_MIME_TYPE = "application/octet-stream"
-private val EVENT_DURATION_OPTIONS_MINUTES = listOf(15L, 30L, 45L, 60L, 90L, 120L)
-// Matches SnackbarDuration.Short, which the snackbar would get from a SnackbarHostState.
-private const val DELETE_RESULT_SNACKBAR_MILLIS = 4_000L
-
+/** The Settings hub: one row per sub-screen, each with a summary of its current state. */
 @Composable
 fun SettingsScreen(
     onNavigate: (AppDestination) -> Unit,
     onNavigateUp: () -> Unit,
     appScaffoldState: AppScaffoldState,
-    viewModel: SettingsDetailViewModel = hiltViewModel()
+    viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val onEvent = viewModel::onEvent
-
-    val topNavigationActions = settingsTopNavigationActions(onNavigateUp = onNavigateUp)
-    val chromeOwner = remember { Any() }
-    DisposableEffect(Unit) {
-        appScaffoldState.setUiState(
-            owner = chromeOwner,
-            uiState = AppScaffoldState.UiState(topNavigationActions = topNavigationActions)
-        )
-        onDispose { appScaffoldState.clearUiState(chromeOwner) }
-    }
-
-    LaunchedEffect(Unit) {
-        onEvent(SettingsDetailViewModel.UiEvent.ViewCreated)
-    }
-
-    SettingsScreenContent(
-        uiState = uiState,
-        onEvent = onEvent,
-        onOpenPrivacyPolicy = { onNavigate(AppDestination.PrivacyPolicy) }
-    )
+    SettingsChrome(appScaffoldState = appScaffoldState, onNavigateUp = onNavigateUp)
+    SettingsScreenContent(uiState = uiState, onNavigate = onNavigate)
 }
 
 @Composable
-private fun settingsTopNavigationActions(
-    onNavigateUp: () -> Unit
-): List<TopNavigationAction> = topNavigationActions(onNavigateUp = onNavigateUp)
-
-@Composable
 private fun SettingsScreenContent(
-    uiState: SettingsDetailViewModel.UiState,
-    onEvent: (SettingsDetailViewModel.UiEvent) -> Unit,
-    onOpenPrivacyPolicy: () -> Unit
+    uiState: SettingsViewModel.UiState,
+    onNavigate: (AppDestination) -> Unit
 ) {
-    val context = LocalContext.current
-    val createBackupSuccessMessage = stringResource(R.string.create_backup_success)
-    val createBackupFailureMessage = stringResource(R.string.create_backup_failure)
-    val restoreBackupLauncher = rememberRestoreBackupLauncher(onEvent)
-
-    val backupResult =
-        uiState.backupResult as? SettingsDetailViewModel.BackupResult.BackupCreationSuccess
-    val shareUri = backupResult?.shareFileUri
-    LaunchedEffect(shareUri) {
-        if (shareUri == null) return@LaunchedEffect
-        context.showShareIntent(shareUri, BACKUP_MIME_TYPE)
-    }
-
-    // The result snackbar of Delete all data goes away after a standard snackbar duration.
-    val deleteResultShown = when (uiState.deleteAllDataState) {
-        SettingsDetailViewModel.DeleteAllDataState.Deleted,
-        is SettingsDetailViewModel.DeleteAllDataState.DeletedCalendarEventsLeft,
-        SettingsDetailViewModel.DeleteAllDataState.Failed -> true
-
-        is SettingsDetailViewModel.DeleteAllDataState.Confirming,
-        SettingsDetailViewModel.DeleteAllDataState.Deleting,
-        SettingsDetailViewModel.DeleteAllDataState.Hidden -> false
-    }
-    LaunchedEffect(deleteResultShown) {
-        if (!deleteResultShown) return@LaunchedEffect
-        delay(DELETE_RESULT_SNACKBAR_MILLIS)
-        onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataResultAcknowledged)
-    }
-
-    // Scrolls so the calendar options stay reachable on short screens and large font scales. The
-    // minimum height keeps the version line pinned to the bottom whenever everything fits.
+    // Scrolls so every row stays reachable on short screens and large font scales. The minimum
+    // height keeps the version line pinned to the bottom whenever everything fits.
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .heightIn(min = maxHeight)
-                .padding(horizontal = borderPadding + cardInnerPadding),
+                .heightIn(min = maxHeight),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Top
         ) {
-            PrivacySection(
-                uiState = uiState,
-                onEvent = onEvent,
-                onOpenPrivacyPolicy = onOpenPrivacyPolicy
+            Spacer(modifier = Modifier.height(8.dp))
+
+            SettingsHubRow(
+                icon = Icons.Rounded.PrivacyTip,
+                title = stringResource(R.string.settings_section_privacy),
+                summary = stringResource(
+                    R.string.settings_privacy_summary,
+                    uiState.privacyOptionsOn,
+                    SettingsViewModel.PRIVACY_OPTION_COUNT
+                ),
+                onClick = { onNavigate(AppDestination.SettingsPrivacy) }
             )
-
-            SettingsSection(title = stringResource(R.string.settings_section_backup)) {
-                OutlinedButton(
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = {
-                        onEvent(
-                            SettingsDetailViewModel.UiEvent.CreateBackup(
-                                successMessage = createBackupSuccessMessage,
-                                errorMessage = createBackupFailureMessage
-                            )
-                        )
-                    }
-                ) {
-                    Text(text = stringResource(R.string.create_backup))
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                OutlinedButton(
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = {
-                        restoreBackupLauncher.launch(arrayOf(BACKUP_MIME_TYPE))
-                    }
-                ) {
-                    Text(text = stringResource(R.string.restore_backup))
-                }
-            }
-
-
-            SettingsSection(title = stringResource(R.string.settings_section_map)) {
-                MapEngineDropdown(
-                    selectedEngine = uiState.selectedMapEngine,
-                    onEngineSelected = { engine ->
-                        onEvent(SettingsDetailViewModel.UiEvent.MapEngineSelected(engine))
-                    }
-                )
-            }
-
-            SettingsSection(title = stringResource(R.string.settings_section_calendar)) {
-                AddVisitsToCalendarCheckbox(
-                    checked = uiState.addVisitsToCalendar,
-                    onCheckedChange = { enabled ->
-                        onEvent(SettingsDetailViewModel.UiEvent.AddVisitsToCalendarToggled(enabled))
-                    }
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                CalendarSelectionDropdown(
-                    calendars = uiState.availableCalendars,
-                    selectedCalendar = uiState.selectedCalendar,
-                    enabled = uiState.addVisitsToCalendar,
-                    onCalendarSelected = { calendar ->
-                        onEvent(SettingsDetailViewModel.UiEvent.CalendarSelected(calendar))
-                    }
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                EventDurationDropdown(
-                    label = stringResource(R.string.settings_return_visit_duration_label),
-                    selectedDurationMillis = uiState.returnVisitDurationMillis,
-                    enabled = uiState.addVisitsToCalendar,
-                    onDurationSelected = { durationMillis ->
-                        onEvent(SettingsDetailViewModel.UiEvent.ReturnVisitDurationSelected(durationMillis))
-                    }
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                EventDurationDropdown(
-                    label = stringResource(R.string.settings_bible_study_duration_label),
-                    selectedDurationMillis = uiState.bibleStudyDurationMillis,
-                    enabled = uiState.addVisitsToCalendar,
-                    onDurationSelected = { durationMillis ->
-                        onEvent(SettingsDetailViewModel.UiEvent.BibleStudyDurationSelected(durationMillis))
-                    }
-                )
-            }
-
-            if (uiState.isLoading) {
-                Spacer(modifier = Modifier.height(16.dp))
-                CircularProgressIndicator()
-            }
+            SettingsHubRow(
+                icon = Icons.Rounded.Backup,
+                title = stringResource(R.string.settings_section_backup),
+                summary = stringResource(R.string.settings_backup_summary),
+                onClick = { onNavigate(AppDestination.SettingsBackup) }
+            )
+            SettingsHubRow(
+                icon = Icons.Rounded.Map,
+                title = stringResource(R.string.settings_section_map),
+                summary = stringResource(R.string.settings_map_summary, uiState.mapEngine.name),
+                onClick = { onNavigate(AppDestination.SettingsMap) }
+            )
+            SettingsHubRow(
+                icon = Icons.Rounded.DateRange,
+                title = stringResource(R.string.settings_section_calendar),
+                summary = calendarSummary(uiState),
+                onClick = { onNavigate(AppDestination.SettingsCalendar) }
+            )
 
             Spacer(modifier = Modifier.weight(1f))
 
             // The weighted spacer collapses to nothing once the content fills the screen, so the
-            // version line keeps its own gap from the last section.
+            // version line keeps its own gap from the last row.
             Text(
                 modifier = Modifier
                     .padding(top = 16.dp)
@@ -268,358 +119,56 @@ private fun SettingsScreenContent(
 
             Spacer(modifier = Modifier.height(16.dp))
         }
-
-        // Overlaid rather than inside the scrolling column, so it stays at the bottom of the screen;
-        // the padding matches the column's so the snackbar keeps the content width.
-        Box(modifier = Modifier.padding(horizontal = borderPadding + cardInnerPadding)) {
-            when (uiState.backupResult) {
-                is SettingsDetailViewModel.BackupResult.RestoreFailure -> {
-                    RestoreBackupSnackbar(
-                        modifier = Modifier.snackbarPadding(),
-                        message = uiState.backupResult.message
-                    )
-                }
-
-                is SettingsDetailViewModel.BackupResult.RestoreSuccess -> {
-                    RestoreBackupSnackbar(
-                        modifier = Modifier.snackbarPadding(),
-                        message = uiState.backupResult.message
-                    )
-                }
-
-                is SettingsDetailViewModel.BackupResult.BackupCreationSuccess,
-                null -> {
-                    // Do nothing
-                }
-            }
-
-            when (val deleteState = uiState.deleteAllDataState) {
-                SettingsDetailViewModel.DeleteAllDataState.Deleted -> RestoreBackupSnackbar(
-                    modifier = Modifier
-                        .snackbarPadding()
-                        .semantics { liveRegion = LiveRegionMode.Polite },
-                    message = stringResource(R.string.delete_all_data_success)
-                )
-
-                is SettingsDetailViewModel.DeleteAllDataState.DeletedCalendarEventsLeft -> RestoreBackupSnackbar(
-                    modifier = Modifier
-                        .snackbarPadding()
-                        .semantics { liveRegion = LiveRegionMode.Polite },
-                    message = pluralStringResource(
-                        R.plurals.delete_all_data_calendar_events_left,
-                        deleteState.count,
-                        deleteState.count
-                    )
-                )
-
-                SettingsDetailViewModel.DeleteAllDataState.Failed -> RestoreBackupSnackbar(
-                    modifier = Modifier
-                        .snackbarPadding()
-                        .semantics { liveRegion = LiveRegionMode.Polite },
-                    message = stringResource(R.string.delete_all_data_failure)
-                )
-
-                is SettingsDetailViewModel.DeleteAllDataState.Confirming,
-                SettingsDetailViewModel.DeleteAllDataState.Deleting,
-                SettingsDetailViewModel.DeleteAllDataState.Hidden -> Unit
-            }
-        }
-    }
-
-    // Closing screens left open on deleted data is up to Main, which hears of the deletion through
-    // DataErasureEvents even when Settings is no longer on screen.
-    val deleteState = uiState.deleteAllDataState
-    if (deleteState is SettingsDetailViewModel.DeleteAllDataState.Confirming) {
-        DeleteAllDataDialog(counts = deleteState.counts, onEvent = onEvent)
-    }
-
-    PermissionRationaleSheet(
-        isVisible = uiState.showCalendarRationale,
-        message = stringResource(R.string.calendar_permission_message),
-        icon = Icons.Rounded.DateRange,
-        onDismiss = {
-            onEvent(SettingsDetailViewModel.UiEvent.CalendarRationaleDismissed)
-        },
-        onConfirm = {
-            onEvent(SettingsDetailViewModel.UiEvent.CalendarRationaleAccepted)
-        }
-    )
-
-    if (uiState.showCalendarPermissionDialog) {
-        RequestCalendarPermission(
-            onPermissionDenied = {
-                onEvent(SettingsDetailViewModel.UiEvent.CalendarPermissionDenied)
-            },
-            onPermissionGranted = {
-                onEvent(SettingsDetailViewModel.UiEvent.CalendarPermissionGranted)
-            }
-        )
     }
 }
 
 @Composable
-private fun AddVisitsToCalendarCheckbox(
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onCheckedChange(!checked) },
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Checkbox(
-            checked = checked,
-            onCheckedChange = onCheckedChange
-        )
-        Text(
-            modifier = Modifier.padding(start = 8.dp),
-            text = stringResource(R.string.settings_add_visits_to_calendar),
-            style = MaterialTheme.typography.bodyLarge
-        )
+private fun calendarSummary(uiState: SettingsViewModel.UiState): String {
+    val calendar = uiState.calendar
+    return when {
+        !uiState.addVisitsToCalendar -> stringResource(R.string.settings_calendar_summary_off)
+        calendar == null -> stringResource(R.string.settings_calendar_selection_empty)
+        else -> stringResource(R.string.settings_calendar_summary_on, calendar.label())
     }
 }
 
 @Composable
-private fun RestoreBackupSnackbar(modifier: Modifier, message: String) {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-        Snackbar(
-            modifier = modifier,
-            containerColor = MaterialTheme.colorScheme.secondaryContainer
-        ) {
-            Text(
-                text = message,
-                color = MaterialTheme.colorScheme.onSecondaryContainer
-            )
-        }
-    }
-}
-
-@Composable
-internal fun ColumnScope.SettingsSection(
+private fun SettingsHubRow(
+    icon: ImageVector,
     title: String,
-    content: @Composable ColumnScope.() -> Unit
+    summary: String,
+    onClick: () -> Unit
 ) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
+    ListItem(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 24.dp, bottom = 8.dp)
+            .clickable(onClick = onClick),
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        // Decorative: the row's title already names the section.
+        leadingContent = { Icon(imageVector = icon, contentDescription = null) },
+        headlineContent = { Text(text = title) },
+        supportingContent = { Text(text = summary) }
     )
-    HorizontalDivider()
-    Spacer(modifier = Modifier.height(12.dp))
-    content()
 }
-
-@Composable
-private fun rememberRestoreBackupLauncher(
-    onEvent: (SettingsDetailViewModel.UiEvent) -> Unit
-): ActivityResultLauncher<Array<String>> {
-    val restoreBackupSuccessMessage = stringResource(R.string.restore_backup_success)
-    val restoreBackupFailureMessage = stringResource(R.string.restore_backup_failure)
-    return rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        uri?.let {
-            onEvent(
-                SettingsDetailViewModel.UiEvent.RestoreBackup(
-                    fileUri = uri,
-                    successMessage = restoreBackupSuccessMessage,
-                    errorMessage = restoreBackupFailureMessage
-                )
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun MapEngineDropdown(
-    selectedEngine: VisitMapEngineOption,
-    onEngineSelected: (VisitMapEngineOption) -> Unit
-) {
-    var expanded by remember { mutableStateOf(false) }
-    ExposedDropdownMenuBox(
-        expanded = expanded,
-        onExpandedChange = { expanded = it },
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        OutlinedTextField(
-            value = selectedEngine.name,
-            onValueChange = {},
-            readOnly = true,
-            label = { Text(text = stringResource(R.string.map_engine_label)) },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier = Modifier
-                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                .fillMaxWidth()
-        )
-        ExposedDropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false }
-        ) {
-            VisitMapEngineOption.entries.forEach { engine ->
-                DropdownMenuItem(
-                    text = { Text(text = engine.name) },
-                    onClick = {
-                        onEngineSelected(engine)
-                        expanded = false
-                    }
-                )
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun CalendarSelectionDropdown(
-    calendars: List<CalendarInfo>,
-    selectedCalendar: CalendarInfo?,
-    enabled: Boolean,
-    onCalendarSelected: (CalendarInfo) -> Unit
-) {
-    var expanded by remember { mutableStateOf(false) }
-    val emptyLabel = stringResource(R.string.settings_calendar_selection_empty)
-    // "enabled" is the feature switch; "menuEnabled" is whether there is anything to pick. An
-    // empty list still shows the placeholder text, but the popup itself should not open.
-    val menuEnabled = enabled && calendars.isNotEmpty()
-    // The list can empty out or the checkbox can be turned off while the menu is open.
-    LaunchedEffect(menuEnabled) { if (!menuEnabled) expanded = false }
-    ExposedDropdownMenuBox(
-        expanded = expanded,
-        onExpandedChange = { expanded = it },
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        OutlinedTextField(
-            // Shows the calendar events actually go to, so it never reads as "nothing selected"
-            // while events are being written to the automatic pick.
-            value = selectedCalendar?.label() ?: emptyLabel,
-            onValueChange = {},
-            readOnly = true,
-            enabled = menuEnabled,
-            label = { Text(text = stringResource(R.string.settings_calendar_selection_label)) },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier = Modifier
-                // menuAnchor's own `enabled` drops the expandable modifier entirely when false,
-                // so the control stops advertising a dropdown role and click action to
-                // accessibility services, not just visually.
-                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled = menuEnabled)
-                .fillMaxWidth()
-        )
-        ExposedDropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false }
-        ) {
-            calendars.forEach { calendar ->
-                DropdownMenuItem(
-                    text = {
-                        Column {
-                            Text(text = calendar.label())
-                            // Two calendars on different accounts can share a display name — but
-                            // don't repeat the account when it is already serving as the title.
-                            val account = calendar.accountName
-                            if (!account.isNullOrBlank() && account != calendar.label()) {
-                                Text(
-                                    text = account,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    },
-                    onClick = {
-                        onCalendarSelected(calendar)
-                        expanded = false
-                    }
-                )
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun EventDurationDropdown(
-    label: String,
-    selectedDurationMillis: Long,
-    enabled: Boolean,
-    onDurationSelected: (Long) -> Unit
-) {
-    var expanded by remember { mutableStateOf(false) }
-    // The checkbox can be turned off while the menu is open.
-    LaunchedEffect(enabled) { if (!enabled) expanded = false }
-    ExposedDropdownMenuBox(
-        expanded = expanded,
-        onExpandedChange = { expanded = it },
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        OutlinedTextField(
-            value = durationLabel(selectedDurationMillis),
-            onValueChange = {},
-            readOnly = true,
-            enabled = enabled,
-            label = { Text(text = label) },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier = Modifier
-                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled = enabled)
-                .fillMaxWidth()
-        )
-        ExposedDropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false }
-        ) {
-            EVENT_DURATION_OPTIONS_MINUTES.forEach { minutes ->
-                val durationMillis = Duration.ofMinutes(minutes).toMillis()
-                DropdownMenuItem(
-                    text = { Text(text = durationLabel(durationMillis)) },
-                    onClick = {
-                        onDurationSelected(durationMillis)
-                        expanded = false
-                    }
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun durationLabel(durationMillis: Long): String {
-    val minutes = Duration.ofMillis(durationMillis).toMinutes().toInt()
-    return pluralStringResource(R.plurals.settings_duration_minutes, minutes, minutes)
-}
-
-/**
- * A calendar's title in the dropdown. `displayName` is empty when the provider supplies no name;
- * the account name is a guaranteed fallback, because a calendar without one has no identity and is
- * filtered out before it reaches the UI.
- */
-private fun CalendarInfo.label(): String =
-    displayName.ifBlank { accountName.orEmpty() }
 
 @VisibleForTesting
 @PreviewPhone
 @PreviewFoldable
 @Composable
 internal fun SettingsScreenPreview(
-    @PreviewParameter(SettingsPreviewConfigProvider::class) config: SettingsPreviewConfig
+    @PreviewParameter(SettingsPreviewConfigProvider::class)
+    config: SettingsPreviewConfig<SettingsViewModel.UiState>
 ) {
     VisitasTheme {
         AppScaffold(
-            uiState = config.mainActivityUiState,
+            uiState = previewMainActivityUiState,
             currentDestination = AppDestination.Settings,
             onEvent = {},
             onNavigateToTab = {},
             onNavigate = {},
-            topNavigationActions = settingsTopNavigationActions(onNavigateUp = {})
+            topNavigationActions = topNavigationActions(onNavigateUp = {})
         ) {
-            SettingsScreenContent(
-                uiState = config.uiState,
-                onEvent = {},
-                onOpenPrivacyPolicy = {},
-            )
+            SettingsScreenContent(uiState = config.uiState, onNavigate = {})
         }
     }
 }

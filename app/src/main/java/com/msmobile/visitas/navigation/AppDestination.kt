@@ -29,9 +29,41 @@ sealed interface AppDestination : NavKey {
         val firstConversationId: UUID? = null
     ) : AppDestination
 
+    /** The Settings hub; each of its rows opens one of the `Settings*` sub-screens below. */
     @Serializable
     data object Settings : AppDestination
 
     @Serializable
+    data object SettingsPrivacy : AppDestination
+
+    @Serializable
+    data object SettingsBackup : AppDestination
+
+    @Serializable
+    data object SettingsMap : AppDestination
+
+    @Serializable
+    data object SettingsCalendar : AppDestination
+
+    @Serializable
     data object PrivacyPolicy : AppDestination
 }
+
+/**
+ * The Settings hub and its sub-screens. They show no visit or conversation, so Delete all data
+ * leaves them open — the Privacy screen has to stay to report how the deletion went.
+ */
+val AppDestination.isSettings: Boolean
+    get() = when (this) {
+        AppDestination.Settings,
+        AppDestination.SettingsPrivacy,
+        AppDestination.SettingsBackup,
+        AppDestination.SettingsMap,
+        AppDestination.SettingsCalendar -> true
+
+        AppDestination.VisitList,
+        is AppDestination.VisitDetail,
+        AppDestination.ConversationList,
+        is AppDestination.ConversationDetail,
+        AppDestination.PrivacyPolicy -> false
+    }

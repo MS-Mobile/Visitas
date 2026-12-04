@@ -6,13 +6,6 @@ import com.msmobile.visitas.preference.Preference
 import com.msmobile.visitas.preference.PreferenceRepository
 import com.msmobile.visitas.preference.preferredCalendar
 import com.msmobile.visitas.preference.withPreferredCalendar
-import com.msmobile.visitas.privacy.DataCounts
-import com.msmobile.visitas.privacy.DeleteAllDataOutcome
-import com.msmobile.visitas.privacy.DeleteAllDataUseCase
-import com.msmobile.visitas.privacy.PrivacyPreferences
-import com.msmobile.visitas.privacy.PrivacySettings
-import com.msmobile.visitas.util.AppVersionProvider
-import com.msmobile.visitas.util.BackupHandler
 import com.msmobile.visitas.util.CalendarEventManager
 import com.msmobile.visitas.util.CalendarIdentity
 import com.msmobile.visitas.util.CalendarInfo
@@ -22,13 +15,11 @@ import com.msmobile.visitas.util.MockReferenceHolder
 import com.msmobile.visitas.util.identity
 import com.msmobile.visitas.visit.VisitListDateFilterOption
 import com.msmobile.visitas.visit.VisitListDistanceFilterOption
-import com.msmobile.visitas.visit.VisitMapEngineOption
 import junit.framework.TestCase.assertEquals
 import junit.framework.TestCase.assertFalse
 import junit.framework.TestCase.assertNull
 import junit.framework.TestCase.assertTrue
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Rule
 import org.junit.Test
@@ -39,43 +30,15 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verifyBlocking
 
-class SettingsDetailViewModelTest {
+class CalendarSettingsViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
-
-    @Test
-    fun `onEvent with ViewCreated loads map engine from saved preference`() {
-        val viewModel = createViewModel(savedMapEngine = VisitMapEngineOption.Leaflet)
-
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.ViewCreated)
-
-        assertEquals(VisitMapEngineOption.Leaflet, viewModel.uiState.value.selectedMapEngine)
-    }
-
-    @Test
-    fun `onEvent with MapEngineSelected updates state to selected engine`() {
-        val viewModel = createViewModel()
-
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.MapEngineSelected(VisitMapEngineOption.Leaflet))
-
-        assertEquals(VisitMapEngineOption.Leaflet, viewModel.uiState.value.selectedMapEngine)
-    }
-
-    @Test
-    fun `onEvent with MapEngineSelected saves preference to repository`() {
-        val savedPreferenceRef = MockReferenceHolder<Preference>()
-        val viewModel = createViewModel(savedPreferenceRef = savedPreferenceRef)
-
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.MapEngineSelected(VisitMapEngineOption.Leaflet))
-
-        assertEquals(VisitMapEngineOption.Leaflet, savedPreferenceRef.value?.visitMapEngineOption)
-    }
 
     @Test
     fun `onEvent with ViewCreated loads add visits to calendar from saved preference`() {
         val viewModel = createViewModel(savedAddVisitsToCalendar = true)
 
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.ViewCreated)
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.ViewCreated)
 
         assertTrue(viewModel.uiState.value.addVisitsToCalendar)
     }
@@ -84,7 +47,7 @@ class SettingsDetailViewModelTest {
     fun `onEvent with AddVisitsToCalendarToggled enabled and permission granted enables setting`() {
         val viewModel = createViewModel(hasCalendarPermission = true)
 
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.AddVisitsToCalendarToggled(enabled = true))
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.AddVisitsToCalendarToggled(enabled = true))
 
         assertTrue(viewModel.uiState.value.addVisitsToCalendar)
         assertFalse(viewModel.uiState.value.showCalendarRationale)
@@ -98,7 +61,7 @@ class SettingsDetailViewModelTest {
             savedPreferenceRef = savedPreferenceRef
         )
 
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.AddVisitsToCalendarToggled(enabled = true))
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.AddVisitsToCalendarToggled(enabled = true))
 
         assertTrue(requireNotNull(savedPreferenceRef.value).run { addVisitsToCalendar })
     }
@@ -107,7 +70,7 @@ class SettingsDetailViewModelTest {
     fun `onEvent with AddVisitsToCalendarToggled enabled without permission shows rationale`() {
         val viewModel = createViewModel(hasCalendarPermission = false)
 
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.AddVisitsToCalendarToggled(enabled = true))
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.AddVisitsToCalendarToggled(enabled = true))
 
         assertTrue(viewModel.uiState.value.showCalendarRationale)
         assertFalse(viewModel.uiState.value.addVisitsToCalendar)
@@ -121,7 +84,7 @@ class SettingsDetailViewModelTest {
             savedPreferenceRef = savedPreferenceRef
         )
 
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.AddVisitsToCalendarToggled(enabled = true))
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.AddVisitsToCalendarToggled(enabled = true))
 
         assertNull(savedPreferenceRef.value)
     }
@@ -135,7 +98,7 @@ class SettingsDetailViewModelTest {
             savedPreferenceRef = savedPreferenceRef
         )
 
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.AddVisitsToCalendarToggled(enabled = false))
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.AddVisitsToCalendarToggled(enabled = false))
 
         assertFalse(viewModel.uiState.value.addVisitsToCalendar)
         assertFalse(viewModel.uiState.value.showCalendarRationale)
@@ -145,9 +108,9 @@ class SettingsDetailViewModelTest {
     @Test
     fun `onEvent with CalendarRationaleAccepted requests the permission`() {
         val viewModel = createViewModel(hasCalendarPermission = false)
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.AddVisitsToCalendarToggled(enabled = true))
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.AddVisitsToCalendarToggled(enabled = true))
 
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.CalendarRationaleAccepted)
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.CalendarRationaleAccepted)
 
         assertFalse(viewModel.uiState.value.showCalendarRationale)
         assertTrue(viewModel.uiState.value.showCalendarPermissionDialog)
@@ -156,9 +119,9 @@ class SettingsDetailViewModelTest {
     @Test
     fun `onEvent with CalendarRationaleDismissed leaves the setting off`() {
         val viewModel = createViewModel(hasCalendarPermission = false)
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.AddVisitsToCalendarToggled(enabled = true))
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.AddVisitsToCalendarToggled(enabled = true))
 
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.CalendarRationaleDismissed)
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.CalendarRationaleDismissed)
 
         assertFalse(viewModel.uiState.value.showCalendarRationale)
         assertFalse(viewModel.uiState.value.showCalendarPermissionDialog)
@@ -169,7 +132,7 @@ class SettingsDetailViewModelTest {
     fun `onEvent with CalendarPermissionGranted enables the setting`() {
         val viewModel = createViewModel(hasCalendarPermission = false)
 
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.CalendarPermissionGranted)
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.CalendarPermissionGranted)
 
         assertTrue(viewModel.uiState.value.addVisitsToCalendar)
         assertFalse(viewModel.uiState.value.showCalendarPermissionDialog)
@@ -183,7 +146,7 @@ class SettingsDetailViewModelTest {
             savedPreferenceRef = savedPreferenceRef
         )
 
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.CalendarPermissionDenied)
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.CalendarPermissionDenied)
 
         assertFalse(viewModel.uiState.value.addVisitsToCalendar)
         assertFalse(viewModel.uiState.value.showCalendarPermissionDialog)
@@ -223,17 +186,13 @@ class SettingsDetailViewModelTest {
             on { hasCalendarPermission() } doReturn true
             on { getAvailableCalendars() } doReturn listOf(PERSONAL_CALENDAR)
         }
-        val viewModel = SettingsDetailViewModel(
+        val viewModel = CalendarSettingsViewModel(
             preferenceRepository = preferenceRepository,
             calendarEventManager = calendarEventManager,
-            backupHandler = mock(),
-            dispatchers = DispatcherProvider(io = testDispatcher),
-            appVersionProvider = AppVersionProvider,
-            privacyPreferences = mock { on { settings } doReturn MutableStateFlow(PRIVACY_ALL_ON) },
-            deleteAllData = mock()
+            dispatchers = DispatcherProvider(io = testDispatcher)
         )
 
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.CalendarPermissionGranted)
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.CalendarPermissionGranted)
         testDispatcher.scheduler.advanceUntilIdle()
 
         assertTrue(
@@ -249,7 +208,7 @@ class SettingsDetailViewModelTest {
             availableCalendars = listOf(PERSONAL_CALENDAR, MINISTRY_CALENDAR)
         )
 
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.ViewCreated)
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.ViewCreated)
 
         assertEquals(
             listOf(PERSONAL_CALENDAR, MINISTRY_CALENDAR),
@@ -266,7 +225,7 @@ class SettingsDetailViewModelTest {
             calendarEventManagerRef = calendarEventManagerRef
         )
 
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.ViewCreated)
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.ViewCreated)
 
         assertTrue(viewModel.uiState.value.availableCalendars.isEmpty())
         verifyBlocking(requireNotNull(calendarEventManagerRef.value), never()) {
@@ -283,7 +242,7 @@ class SettingsDetailViewModelTest {
             savedPreferenceRef = savedPreferenceRef
         )
 
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.ViewCreated)
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.ViewCreated)
 
         assertEquals(MINISTRY_CALENDAR.identity, viewModel.uiState.value.preferredCalendar)
         assertNull(savedPreferenceRef.value)
@@ -296,7 +255,7 @@ class SettingsDetailViewModelTest {
             availableCalendars = listOf(PERSONAL_CALENDAR, unidentifiable)
         )
 
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.ViewCreated)
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.ViewCreated)
 
         assertEquals(listOf(PERSONAL_CALENDAR), viewModel.uiState.value.availableCalendars)
     }
@@ -311,7 +270,7 @@ class SettingsDetailViewModelTest {
             savedPreferenceRef = savedPreferenceRef
         )
 
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.CalendarPermissionGranted)
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.CalendarPermissionGranted)
 
         assertNull(viewModel.uiState.value.preferredCalendar)
         assertTrue(requireNotNull(savedPreferenceRef.value).run { preferredCalendar == null })
@@ -326,7 +285,7 @@ class SettingsDetailViewModelTest {
             savedPreferenceRef = savedPreferenceRef
         )
 
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.ViewCreated)
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.ViewCreated)
 
         assertNull(viewModel.uiState.value.preferredCalendar)
         assertTrue(requireNotNull(savedPreferenceRef.value).run { preferredCalendar == null })
@@ -338,7 +297,7 @@ class SettingsDetailViewModelTest {
             availableCalendars = listOf(PERSONAL_CALENDAR, MINISTRY_CALENDAR)
         )
 
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.CalendarSelected(MINISTRY_CALENDAR))
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.CalendarSelected(MINISTRY_CALENDAR))
 
         assertEquals(MINISTRY_CALENDAR.identity, viewModel.uiState.value.preferredCalendar)
     }
@@ -351,7 +310,7 @@ class SettingsDetailViewModelTest {
             savedPreferenceRef = savedPreferenceRef
         )
 
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.CalendarSelected(MINISTRY_CALENDAR))
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.CalendarSelected(MINISTRY_CALENDAR))
 
         assertTrue(requireNotNull(savedPreferenceRef.value).run { preferredCalendar == MINISTRY_CALENDAR.identity })
     }
@@ -363,7 +322,7 @@ class SettingsDetailViewModelTest {
             availableCalendars = listOf(PERSONAL_CALENDAR, MINISTRY_CALENDAR)
         )
 
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.CalendarPermissionGranted)
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.CalendarPermissionGranted)
 
         assertEquals(
             listOf(PERSONAL_CALENDAR, MINISTRY_CALENDAR),
@@ -378,7 +337,7 @@ class SettingsDetailViewModelTest {
             savedBibleStudyDurationMillis = NINETY_MINUTES_MILLIS
         )
 
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.ViewCreated)
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.ViewCreated)
 
         assertEquals(FORTY_FIVE_MINUTES_MILLIS, viewModel.uiState.value.returnVisitDurationMillis)
         assertEquals(NINETY_MINUTES_MILLIS, viewModel.uiState.value.bibleStudyDurationMillis)
@@ -389,7 +348,7 @@ class SettingsDetailViewModelTest {
         val viewModel = createViewModel()
 
         viewModel.onEvent(
-            SettingsDetailViewModel.UiEvent.ReturnVisitDurationSelected(FORTY_FIVE_MINUTES_MILLIS)
+            CalendarSettingsViewModel.UiEvent.ReturnVisitDurationSelected(FORTY_FIVE_MINUTES_MILLIS)
         )
 
         assertEquals(FORTY_FIVE_MINUTES_MILLIS, viewModel.uiState.value.returnVisitDurationMillis)
@@ -401,7 +360,7 @@ class SettingsDetailViewModelTest {
         val viewModel = createViewModel(savedPreferenceRef = savedPreferenceRef)
 
         viewModel.onEvent(
-            SettingsDetailViewModel.UiEvent.ReturnVisitDurationSelected(FORTY_FIVE_MINUTES_MILLIS)
+            CalendarSettingsViewModel.UiEvent.ReturnVisitDurationSelected(FORTY_FIVE_MINUTES_MILLIS)
         )
 
         assertTrue(requireNotNull(savedPreferenceRef.value).run { returnVisitDurationMillis == FORTY_FIVE_MINUTES_MILLIS && bibleStudyDurationMillis == DEFAULT_BIBLE_STUDY_DURATION_MILLIS })
@@ -412,7 +371,7 @@ class SettingsDetailViewModelTest {
         val viewModel = createViewModel()
 
         viewModel.onEvent(
-            SettingsDetailViewModel.UiEvent.BibleStudyDurationSelected(NINETY_MINUTES_MILLIS)
+            CalendarSettingsViewModel.UiEvent.BibleStudyDurationSelected(NINETY_MINUTES_MILLIS)
         )
 
         assertEquals(NINETY_MINUTES_MILLIS, viewModel.uiState.value.bibleStudyDurationMillis)
@@ -424,237 +383,13 @@ class SettingsDetailViewModelTest {
         val viewModel = createViewModel(savedPreferenceRef = savedPreferenceRef)
 
         viewModel.onEvent(
-            SettingsDetailViewModel.UiEvent.BibleStudyDurationSelected(NINETY_MINUTES_MILLIS)
+            CalendarSettingsViewModel.UiEvent.BibleStudyDurationSelected(NINETY_MINUTES_MILLIS)
         )
 
         assertTrue(requireNotNull(savedPreferenceRef.value).run { bibleStudyDurationMillis == NINETY_MINUTES_MILLIS && returnVisitDurationMillis == DEFAULT_RETURN_VISIT_DURATION_MILLIS })
     }
 
-    @Test
-    fun `ViewCreated loads the privacy switches`() {
-        // Arrange
-        val viewModel = createViewModel(
-            savedPrivacySettings = PrivacySettings(
-                crashReportingEnabled = false,
-                addressLookupEnabled = true,
-                onlineMapEnabled = false,
-                hasSeenPrivacyNotice = true
-            )
-        )
-
-        // Act
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.ViewCreated)
-
-        // Assert
-        val state = viewModel.uiState.value
-        assertFalse(state.crashReportingEnabled)
-        assertTrue(state.addressLookupEnabled)
-        assertFalse(state.onlineMapEnabled)
-    }
-
-    @Test
-    fun `privacy switches show the stored values without waiting for ViewCreated`() {
-        // Arrange & Act
-        val viewModel = createViewModel(
-            savedPrivacySettings = PrivacySettings(
-                crashReportingEnabled = false,
-                addressLookupEnabled = false,
-                onlineMapEnabled = true,
-                hasSeenPrivacyNotice = true
-            )
-        )
-
-        // Assert
-        val state = viewModel.uiState.value
-        assertFalse(state.crashReportingEnabled)
-        assertFalse(state.addressLookupEnabled)
-        assertTrue(state.onlineMapEnabled)
-    }
-
-    @Test
-    fun `privacy switches follow a change to the stored values such as a restore`() {
-        // Arrange
-        val privacySettingsRef = MockReferenceHolder<MutableStateFlow<PrivacySettings>>()
-        val viewModel = createViewModel(privacySettingsRef = privacySettingsRef)
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.ViewCreated)
-
-        // Act
-        requireNotNull(privacySettingsRef.value).value = PrivacySettings(
-            crashReportingEnabled = false,
-            addressLookupEnabled = false,
-            onlineMapEnabled = false,
-            hasSeenPrivacyNotice = true
-        )
-
-        // Assert
-        val state = viewModel.uiState.value
-        assertFalse(state.crashReportingEnabled)
-        assertFalse(state.addressLookupEnabled)
-        assertFalse(state.onlineMapEnabled)
-    }
-
-    @Test
-    fun `CrashReportingToggled saves the choice and updates the state`() {
-        // Arrange
-        val privacyRef = MockReferenceHolder<PrivacyPreferences>()
-        val viewModel = createViewModel(privacyPreferencesRef = privacyRef)
-
-        // Act
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.CrashReportingToggled(enabled = false))
-
-        // Assert
-        verifyBlocking(requireNotNull(privacyRef.value)) { setCrashReportingEnabled(false) }
-        assertFalse(viewModel.uiState.value.crashReportingEnabled)
-    }
-
-    @Test
-    fun `AddressLookupToggled saves the choice and updates the state`() {
-        // Arrange
-        val privacyRef = MockReferenceHolder<PrivacyPreferences>()
-        val viewModel = createViewModel(privacyPreferencesRef = privacyRef)
-
-        // Act
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.AddressLookupToggled(enabled = false))
-
-        // Assert
-        verifyBlocking(requireNotNull(privacyRef.value)) { setAddressLookupEnabled(false) }
-        assertFalse(viewModel.uiState.value.addressLookupEnabled)
-    }
-
-    @Test
-    fun `OnlineMapToggled saves the choice and updates the state`() {
-        // Arrange
-        val privacyRef = MockReferenceHolder<PrivacyPreferences>()
-        val viewModel = createViewModel(privacyPreferencesRef = privacyRef)
-
-        // Act
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.OnlineMapToggled(enabled = false))
-
-        // Assert
-        verifyBlocking(requireNotNull(privacyRef.value)) { setOnlineMapEnabled(false) }
-        assertFalse(viewModel.uiState.value.onlineMapEnabled)
-    }
-
-    @Test
-    fun `DeleteAllDataClicked asks for confirmation with the counts`() {
-        // Arrange
-        val viewModel = createViewModel(dataCounts = DataCounts(visits = 4, householders = 3, conversations = 2))
-
-        // Act
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataClicked)
-
-        // Assert
-        assertEquals(
-            SettingsDetailViewModel.DeleteAllDataState.Confirming(DataCounts(4, 3, 2)),
-            viewModel.uiState.value.deleteAllDataState
-        )
-    }
-
-    @Test
-    fun `DeleteAllDataConfirmed ends in Deleted on success`() {
-        // Arrange
-        val viewModel = createViewModel()
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataClicked)
-
-        // Act
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataConfirmed)
-
-        // Assert
-        assertEquals(SettingsDetailViewModel.DeleteAllDataState.Deleted, viewModel.uiState.value.deleteAllDataState)
-    }
-
-    @Test
-    fun `DeleteAllDataConfirmed ends in Failed when deletion fails`() {
-        // Arrange
-        val viewModel = createViewModel(deleteResult = Result.failure(IllegalStateException("db")))
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataClicked)
-
-        // Act
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataConfirmed)
-
-        // Assert
-        assertEquals(SettingsDetailViewModel.DeleteAllDataState.Failed, viewModel.uiState.value.deleteAllDataState)
-    }
-
-    @Test
-    fun `DeleteAllDataConfirmed reports the calendar events that could not be removed`() {
-        // Arrange
-        val viewModel = createViewModel(
-            deleteResult = Result.success(DeleteAllDataOutcome.DeletedCalendarEventsLeft(3))
-        )
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataClicked)
-
-        // Act
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataConfirmed)
-
-        // Assert
-        assertEquals(
-            SettingsDetailViewModel.DeleteAllDataState.DeletedCalendarEventsLeft(3),
-            viewModel.uiState.value.deleteAllDataState
-        )
-    }
-
-    @Test
-    fun `DeleteAllDataResultAcknowledged clears the calendar events left result`() {
-        // Arrange
-        val viewModel = createViewModel(
-            deleteResult = Result.success(DeleteAllDataOutcome.DeletedCalendarEventsLeft(3))
-        )
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataClicked)
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataConfirmed)
-
-        // Act
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataResultAcknowledged)
-
-        // Assert
-        assertEquals(SettingsDetailViewModel.DeleteAllDataState.Hidden, viewModel.uiState.value.deleteAllDataState)
-    }
-
-    @Test
-    fun `DeleteAllDataDismissed closes the confirmation`() {
-        // Arrange
-        val viewModel = createViewModel()
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataClicked)
-
-        // Act
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataDismissed)
-
-        // Assert
-        assertEquals(SettingsDetailViewModel.DeleteAllDataState.Hidden, viewModel.uiState.value.deleteAllDataState)
-    }
-
-    @Test
-    fun `DeleteAllDataResultAcknowledged clears the Deleted result`() {
-        // Arrange
-        val viewModel = createViewModel()
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataClicked)
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataConfirmed)
-
-        // Act
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataResultAcknowledged)
-
-        // Assert
-        assertEquals(SettingsDetailViewModel.DeleteAllDataState.Hidden, viewModel.uiState.value.deleteAllDataState)
-    }
-
-    @Test
-    fun `DeleteAllDataResultAcknowledged leaves an open confirmation in place`() {
-        // Arrange
-        val viewModel = createViewModel(dataCounts = DataCounts(visits = 4, householders = 3, conversations = 2))
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataClicked)
-
-        // Act
-        viewModel.onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataResultAcknowledged)
-
-        // Assert
-        assertEquals(
-            SettingsDetailViewModel.DeleteAllDataState.Confirming(DataCounts(4, 3, 2)),
-            viewModel.uiState.value.deleteAllDataState
-        )
-    }
-
     private fun createViewModel(
-        savedMapEngine: VisitMapEngineOption = VisitMapEngineOption.MapLibre,
         savedAddVisitsToCalendar: Boolean = false,
         savedReturnVisitDurationMillis: Long = DEFAULT_RETURN_VISIT_DURATION_MILLIS,
         savedBibleStudyDurationMillis: Long = DEFAULT_BIBLE_STUDY_DURATION_MILLIS,
@@ -662,20 +397,13 @@ class SettingsDetailViewModelTest {
         availableCalendars: List<CalendarInfo> = emptyList(),
         hasCalendarPermission: Boolean = true,
         savedPreferenceRef: MockReferenceHolder<Preference>? = null,
-        calendarEventManagerRef: MockReferenceHolder<CalendarEventManager>? = null,
-        savedPrivacySettings: PrivacySettings = PRIVACY_ALL_ON,
-        privacyPreferencesRef: MockReferenceHolder<PrivacyPreferences>? = null,
-        privacySettingsRef: MockReferenceHolder<MutableStateFlow<PrivacySettings>>? = null,
-        dataCounts: DataCounts = DataCounts(0, 0, 0),
-        deleteResult: Result<DeleteAllDataOutcome> = Result.success(DeleteAllDataOutcome.Deleted)
-    ): SettingsDetailViewModel {
+        calendarEventManagerRef: MockReferenceHolder<CalendarEventManager>? = null
+    ): CalendarSettingsViewModel {
         val dispatchers = DispatcherProvider(io = mainDispatcherRule.dispatcher)
-        val backupHandler = mock<BackupHandler>()
         // Stateful: each update applies to the row the previous one left, like the real repository.
         var storedPreference = Preference(
             visitListDateFilterOption = VisitListDateFilterOption.All,
             visitListDistanceFilterOption = VisitListDistanceFilterOption.All,
-            visitMapEngineOption = savedMapEngine,
             addVisitsToCalendar = savedAddVisitsToCalendar,
             returnVisitDurationMillis = savedReturnVisitDurationMillis,
             bibleStudyDurationMillis = savedBibleStudyDurationMillis
@@ -692,37 +420,16 @@ class SettingsDetailViewModelTest {
             on { getAvailableCalendars() } doReturn availableCalendars
         }
         calendarEventManagerRef?.value = calendarEventManager
-        val privacySettings = MutableStateFlow(savedPrivacySettings)
-        privacySettingsRef?.value = privacySettings
-        val privacyPreferences = mock<PrivacyPreferences> {
-            on { settings } doReturn privacySettings
-        }
-        privacyPreferencesRef?.value = privacyPreferences
-        val deleteAllData = mock<DeleteAllDataUseCase> {
-            onBlocking { counts() } doReturn dataCounts
-            onBlocking { invoke() } doReturn deleteResult
-        }
-        return SettingsDetailViewModel(
+        return CalendarSettingsViewModel(
             preferenceRepository = preferenceRepository,
             calendarEventManager = calendarEventManager,
-            backupHandler = backupHandler,
-            dispatchers = dispatchers,
-            appVersionProvider = AppVersionProvider,
-            privacyPreferences = privacyPreferences,
-            deleteAllData = deleteAllData
+            dispatchers = dispatchers
         )
     }
 
     private companion object {
         const val FORTY_FIVE_MINUTES_MILLIS = 2_700_000L
         const val NINETY_MINUTES_MILLIS = 5_400_000L
-
-        val PRIVACY_ALL_ON = PrivacySettings(
-            crashReportingEnabled = true,
-            addressLookupEnabled = true,
-            onlineMapEnabled = true,
-            hasSeenPrivacyNotice = true
-        )
 
         val PERSONAL_CALENDAR = CalendarInfo(
             id = 1L,
