@@ -16,6 +16,8 @@ import com.msmobile.visitas.householder.HouseholderDao
 import com.msmobile.visitas.householder.HouseholderRepository
 import com.msmobile.visitas.preference.PreferenceDao
 import com.msmobile.visitas.preference.PreferenceRepository
+import com.msmobile.visitas.privacy.AndroidSentryController
+import com.msmobile.visitas.privacy.SentryController
 import com.msmobile.visitas.serialization.LocalDateTimeAdapter
 import com.msmobile.visitas.serialization.SerializationFactory
 import com.msmobile.visitas.serialization.UUIDAdapter
@@ -173,6 +175,12 @@ class ApplicationModule {
             looper = Looper.getMainLooper(),
             logger = logger
         )
+    }
+
+    @Singleton
+    @Provides
+    fun sentryController(@ApplicationContext context: Context): SentryController {
+        return AndroidSentryController(context)
     }
 
     @Singleton
