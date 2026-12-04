@@ -88,37 +88,52 @@ internal class PrivacySettingsPreviewConfigProvider :
                 addressLookupEnabled = false,
                 onlineMapEnabled = false
             )
+        )
+    )
+
+    override fun getDisplayName(index: Int): String = values.elementAt(index).configName
+}
+
+/** Delete all data, from its explanation to each result. */
+@VisibleForTesting
+internal class DeleteAllDataPreviewConfigProvider :
+    PreviewParameterProvider<SettingsPreviewConfig<DeleteAllDataViewModel.UiState>> {
+
+    override val values = sequenceOf(
+        SettingsPreviewConfig(
+            configName = "Default",
+            uiState = DeleteAllDataViewModel.UiState()
         ),
         SettingsPreviewConfig(
             configName = "Delete All Data Confirmation",
-            uiState = PrivacySettingsViewModel.UiState(
-                deleteAllDataState = PrivacySettingsViewModel.DeleteAllDataState.Confirming(
+            uiState = DeleteAllDataViewModel.UiState(
+                deleteAllDataState = DeleteAllDataViewModel.DeleteAllDataState.Confirming(
                     DataCounts(visits = 42, householders = 30, conversations = 18)
                 )
             )
         ),
         SettingsPreviewConfig(
             configName = "Deleting All Data",
-            uiState = PrivacySettingsViewModel.UiState(
-                deleteAllDataState = PrivacySettingsViewModel.DeleteAllDataState.Deleting
+            uiState = DeleteAllDataViewModel.UiState(
+                deleteAllDataState = DeleteAllDataViewModel.DeleteAllDataState.Deleting
             )
         ),
         SettingsPreviewConfig(
             configName = "All Data Deleted Snackbar",
-            uiState = PrivacySettingsViewModel.UiState(
-                deleteAllDataState = PrivacySettingsViewModel.DeleteAllDataState.Deleted
+            uiState = DeleteAllDataViewModel.UiState(
+                deleteAllDataState = DeleteAllDataViewModel.DeleteAllDataState.Deleted
             )
         ),
         SettingsPreviewConfig(
             configName = "Delete All Data Failed Snackbar",
-            uiState = PrivacySettingsViewModel.UiState(
-                deleteAllDataState = PrivacySettingsViewModel.DeleteAllDataState.Failed
+            uiState = DeleteAllDataViewModel.UiState(
+                deleteAllDataState = DeleteAllDataViewModel.DeleteAllDataState.Failed
             )
         ),
         SettingsPreviewConfig(
             configName = "All Data Deleted Calendar Events Left Snackbar",
-            uiState = PrivacySettingsViewModel.UiState(
-                deleteAllDataState = PrivacySettingsViewModel.DeleteAllDataState.DeletedCalendarEventsLeft(3)
+            uiState = DeleteAllDataViewModel.UiState(
+                deleteAllDataState = DeleteAllDataViewModel.DeleteAllDataState.DeletedCalendarEventsLeft(3)
             )
         )
     )

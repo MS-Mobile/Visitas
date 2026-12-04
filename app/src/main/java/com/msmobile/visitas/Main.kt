@@ -31,8 +31,10 @@ import com.msmobile.visitas.navigation.AppDestination
 import com.msmobile.visitas.navigation.isSettings
 import com.msmobile.visitas.privacy.PrivacyNoticeSheet
 import com.msmobile.visitas.privacy.PrivacyPolicyScreen
+import com.msmobile.visitas.privacy.openPrivacySettings
 import com.msmobile.visitas.settings.BackupSettingsScreen
 import com.msmobile.visitas.settings.CalendarSettingsScreen
+import com.msmobile.visitas.settings.DeleteAllDataScreen
 import com.msmobile.visitas.settings.MapSettingsScreen
 import com.msmobile.visitas.settings.PrivacySettingsScreen
 import com.msmobile.visitas.settings.SettingsScreen
@@ -149,7 +151,7 @@ private fun MainContent(
             onDismiss = dismissNotice,
             onOpenPrivacySettings = {
                 dismissNotice()
-                currentBackStack.navigate(AppDestination.Settings)
+                currentBackStack.openPrivacySettings()
             },
             onReadPrivacyPolicy = {
                 dismissNotice()
@@ -276,6 +278,12 @@ private fun appEntryProvider(
         }
         entry<AppDestination.PrivacyPolicy>(metadata = detailMetadata) { key ->
             PrivacyPolicyScreen(
+                onNavigateUp = onNavigateUp,
+                appScaffoldState = appScaffoldStateHolder.stateFor(key)
+            )
+        }
+        entry<AppDestination.SettingsDeleteAllData>(metadata = detailMetadata) { key ->
+            DeleteAllDataScreen(
                 onNavigateUp = onNavigateUp,
                 appScaffoldState = appScaffoldStateHolder.stateFor(key)
             )

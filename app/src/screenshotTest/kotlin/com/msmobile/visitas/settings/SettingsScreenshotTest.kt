@@ -30,6 +30,16 @@ class SettingsScreenshotTest {
     @PreviewTest
     @PreviewPhone
     @Composable
+    internal fun DeleteAllDataScreenPreviewTest(
+        @PreviewParameter(DeleteAllDataPreviewConfigProvider::class)
+        config: SettingsPreviewConfig<DeleteAllDataViewModel.UiState>
+    ) {
+        DeleteAllDataScreenPreview(config)
+    }
+
+    @PreviewTest
+    @PreviewPhone
+    @Composable
     internal fun BackupSettingsScreenPreviewTest(
         @PreviewParameter(BackupSettingsPreviewConfigProvider::class)
         config: SettingsPreviewConfig<BackupSettingsViewModel.UiState>

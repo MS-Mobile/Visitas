@@ -20,7 +20,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.navigation3.runtime.NavKey
 import com.msmobile.visitas.R
+import com.msmobile.visitas.navigation.AppDestination
 import com.msmobile.visitas.ui.theme.PreviewPhone
 import com.msmobile.visitas.ui.theme.VisitasTheme
 import com.msmobile.visitas.ui.views.PreviewCompatModalSheet
@@ -91,6 +93,36 @@ private fun PrivacyNoticeContent(
             Text(text = stringResource(R.string.privacy_notice_read_policy))
         }
         Spacer(modifier = Modifier.height(16.dp))
+    }
+}
+
+/**
+ * What the notice's Privacy settings button does: opens the Privacy screen over the Settings hub,
+ * so Back from Privacy lands on the hub.
+ *
+ * A key may appear only once in a back stack (Navigation 3 keys entry state by key), so a hub
+ * already in the stack is reused: the screens above it are dropped and Privacy goes on top of it.
+ * Only Settings screens and the privacy policy are ever pushed above the hub.
+ */
+internal fun MutableList<NavKey>.openPrivacySettings() {
+    val hubIndex = indexOf(AppDestination.Settings)
+    if (hubIndex == -1) {
+        add(AppDestination.Settings)
+        add(AppDestination.SettingsPrivacy)
+        return
+    }
+    // Keep Privacy if it is already right above the hub, so its state survives.
+    val privacyIndex = hubIndex + 1
+    val keepCount = if (getOrNull(privacyIndex) == AppDestination.SettingsPrivacy) {
+        privacyIndex + 1
+    } else {
+        hubIndex + 1
+    }
+    while (size > keepCount) {
+        removeAt(lastIndex)
+    }
+    if (last() != AppDestination.SettingsPrivacy) {
+        add(AppDestination.SettingsPrivacy)
     }
 }
 

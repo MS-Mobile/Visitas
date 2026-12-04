@@ -190,6 +190,12 @@
     <string name="delete_all_data_confirm">Delete</string>
     <string name="delete_all_data_success">All data deleted</string>
     <string name="delete_all_data_failure">Couldn\'t delete the data. Nothing was removed.</string>
+    <string name="settings_delete_all_data_summary">Erase everything the app stores on this phone</string>
+    <string name="delete_all_data_erased_heading">Deleted from this phone</string>
+    <string name="delete_all_data_erased_body">• Visits, householders and conversations, with their notes and saved locations\n• Calendar events the app added to your calendar</string>
+    <string name="delete_all_data_kept_heading">Not affected</string>
+    <string name="delete_all_data_kept_body">• Backup files you saved or shared\n• Crash reports already sent\n• Your settings</string>
+    <string name="delete_all_data_undo_warning">This can\'t be undone. To keep a copy, create a backup first in Settings → Backup.</string>
     <plurals name="delete_all_data_calendar_events_left">
         <item quantity="one">All data deleted, but %d calendar event couldn\'t be removed from your calendar.</item>
         <item quantity="other">All data deleted, but %d calendar events couldn\'t be removed from your calendar.</item>
@@ -212,7 +218,7 @@
     <string name="privacy_policy_leaves_heading">What leaves your phone</string>
     <string name="privacy_policy_leaves_body">Some features use online services. These three can be turned off in Settings → Privacy:\n• Google receives a location\'s coordinates when address lookup fills in an address.\n• Map image providers (OpenFreeMap, OpenStreetMap and CARTO) see which area of the map you are viewing. They don\'t receive names, notes or your visit list.\n• Sentry receives crash reports and diagnostics, such as the device model and what the app was doing. It never receives screenshots or what is shown on screen.\n\nThese only send something when you use them:\n• When you tap the navigation button, the address is sent to the navigation app you choose, such as Google Maps or Uber.\n• When you tap the WhatsApp button, the householder\'s phone number is sent to WhatsApp.\n• When you tap Call or Message, the householder\'s phone number is passed to the phone or messaging app you choose.\n• When you copy a visit\'s details, they go to the app you paste them into.\n• If you turn on “Add visits to calendar”, each return visit and Bible study is added to the calendar you pick, with the householder\'s name and the subject. Your calendar app may sync it to your calendar account, such as Google Calendar.\n• If you ask Gemini about your visits, Gemini receives the names, addresses, visit subjects, dates and visit types it asks for and handles them under Google\'s terms.</string>
     <string name="privacy_policy_controls_heading">Your controls</string>
-    <string name="privacy_policy_controls_body">In Settings → Privacy you can turn off crash reporting, address lookup and the online map, and delete all data from this phone at any time. Calendar events are controlled by “Add visits to calendar” in Settings → Calendar.</string>
+    <string name="privacy_policy_controls_body">In Settings → Privacy you can turn off crash reporting, address lookup and the online map at any time. At the bottom of that screen, “Delete all data” erases everything the app stores on this phone, including the calendar events it added. Calendar events are controlled by “Add visits to calendar” in Settings → Calendar.</string>
     <string name="privacy_policy_people_heading">People you visit</string>
     <string name="privacy_policy_people_body">The app stores details about other people. Record only what you need for your visits, and delete householders and notes you no longer need.</string>
     <string name="privacy_policy_rights_heading">Your rights</string>
