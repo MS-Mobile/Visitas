@@ -1,14 +1,22 @@
 package com.msmobile.visitas
 
 import com.msmobile.visitas.navigation.AppDestination
+import com.msmobile.visitas.privacy.PrivacyPreferences
+import com.msmobile.visitas.privacy.PrivacySettings
+import com.msmobile.visitas.util.DispatcherProvider
 import com.msmobile.visitas.util.IntentState
 import com.msmobile.visitas.util.MainDispatcherRule
 import com.msmobile.visitas.util.MockReferenceHolder
 import junit.framework.TestCase.assertEquals
 import junit.framework.TestCase.assertTrue
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Rule
 import org.junit.Test
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.verifyBlocking
 
 class MainActivityViewModelTest {
     @get:Rule
@@ -112,12 +120,63 @@ class MainActivityViewModelTest {
         assertEquals(MainActivityViewModel.UiEventState.Idle, viewModel.uiState.value.eventState)
     }
 
+    @Test
+    fun `notice stays hidden while the preference is loading`() {
+        val viewModel = createViewModel(settings = MutableSharedFlow())
+
+        assertEquals(MainActivityViewModel.PrivacyNoticeState.Unknown, viewModel.uiState.value.privacyNotice)
+    }
+
+    @Test
+    fun `notice shows when it has not been seen`() {
+        val viewModel = createViewModel(settings = MutableStateFlow(settings(seen = false)))
+
+        assertEquals(MainActivityViewModel.PrivacyNoticeState.Unseen, viewModel.uiState.value.privacyNotice)
+    }
+
+    @Test
+    fun `notice stays hidden once seen`() {
+        val viewModel = createViewModel(settings = MutableStateFlow(settings(seen = true)))
+
+        assertEquals(MainActivityViewModel.PrivacyNoticeState.Seen, viewModel.uiState.value.privacyNotice)
+    }
+
+    @Test
+    fun `dismissing the notice hides it and saves it as seen`() {
+        val privacyRef = MockReferenceHolder<PrivacyPreferences>()
+        val viewModel = createViewModel(
+            settings = MutableStateFlow(settings(seen = false)),
+            privacyPreferencesRef = privacyRef
+        )
+
+        viewModel.onEvent(MainActivityViewModel.UiEvent.PrivacyNoticeDismissed)
+
+        assertEquals(MainActivityViewModel.PrivacyNoticeState.Seen, viewModel.uiState.value.privacyNotice)
+        verifyBlocking(requireNotNull(privacyRef.value)) { markPrivacyNoticeSeen() }
+    }
+
     private fun createViewModel(
-        uriRef: MockReferenceHolder<android.net.Uri>? = null
+        uriRef: MockReferenceHolder<android.net.Uri>? = null,
+        settings: Flow<PrivacySettings> = MutableStateFlow(settings(seen = true)),
+        privacyPreferencesRef: MockReferenceHolder<PrivacyPreferences>? = null
     ): MainActivityViewModel {
         val mockUri = mock<android.net.Uri>()
         uriRef?.value = mockUri
+        val privacyPreferences = mock<PrivacyPreferences> {
+            on { this.settings } doReturn settings
+        }
+        privacyPreferencesRef?.value = privacyPreferences
 
-        return MainActivityViewModel()
+        return MainActivityViewModel(
+            privacyPreferences = privacyPreferences,
+            dispatchers = DispatcherProvider(io = mainDispatcherRule.dispatcher, main = mainDispatcherRule.dispatcher)
+        )
     }
+
+    private fun settings(seen: Boolean) = PrivacySettings(
+        crashReportingEnabled = true,
+        addressLookupEnabled = true,
+        onlineMapEnabled = true,
+        hasSeenPrivacyNotice = seen
+    )
 }

@@ -27,6 +27,7 @@ import androidx.navigation3.ui.NavDisplay
 import com.msmobile.visitas.conversation.ConversationDetailScreen
 import com.msmobile.visitas.conversation.ConversationListScreen
 import com.msmobile.visitas.navigation.AppDestination
+import com.msmobile.visitas.privacy.PrivacyNoticeSheet
 import com.msmobile.visitas.privacy.PrivacyPolicyScreen
 import com.msmobile.visitas.settings.SettingsScreen
 import com.msmobile.visitas.ui.theme.VisitasTheme
@@ -132,6 +133,20 @@ private fun MainContent(
             )
         }
     )
+    if (uiState.privacyNotice == MainActivityViewModel.PrivacyNoticeState.Unseen) {
+        val dismissNotice = { onEvent(MainActivityViewModel.UiEvent.PrivacyNoticeDismissed) }
+        PrivacyNoticeSheet(
+            onDismiss = dismissNotice,
+            onOpenPrivacySettings = {
+                dismissNotice()
+                currentBackStack.navigate(AppDestination.Settings)
+            },
+            onReadPrivacyPolicy = {
+                dismissNotice()
+                currentBackStack.navigate(AppDestination.PrivacyPolicy)
+            }
+        )
+    }
 }
 
 private enum class Tab(val root: AppDestination) {
