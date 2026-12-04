@@ -9,6 +9,7 @@ import com.msmobile.visitas.preference.PreferenceRepository
 import com.msmobile.visitas.preference.preferredCalendar
 import com.msmobile.visitas.preference.withPreferredCalendar
 import com.msmobile.visitas.privacy.DataCounts
+import com.msmobile.visitas.privacy.DeleteAllDataOutcome
 import com.msmobile.visitas.privacy.DeleteAllDataUseCase
 import com.msmobile.visitas.privacy.PrivacyPreferences
 import com.msmobile.visitas.util.AppVersionProvider
@@ -201,15 +202,17 @@ class SettingsDetailViewModel @Inject constructor(
             // Leaving Settings mid-delete must not cancel it halfway: calendar events would be gone
             // while the rows they belong to stay.
             val result = withContext(NonCancellable) { deleteAllData() }
-            _uiState.update {
-                it.copy(
-                    deleteAllDataState = if (result.isSuccess) {
-                        DeleteAllDataState.Deleted
-                    } else {
-                        DeleteAllDataState.Failed
+            val deleteAllDataState = result.fold(
+                onSuccess = { outcome ->
+                    when (outcome) {
+                        DeleteAllDataOutcome.Deleted -> DeleteAllDataState.Deleted
+                        is DeleteAllDataOutcome.DeletedCalendarEventsLeft ->
+                            DeleteAllDataState.DeletedCalendarEventsLeft(outcome.count)
                     }
-                )
-            }
+                },
+                onFailure = { DeleteAllDataState.Failed }
+            )
+            _uiState.update { it.copy(deleteAllDataState = deleteAllDataState) }
         }
     }
 
@@ -223,6 +226,7 @@ class SettingsDetailViewModel @Inject constructor(
         _uiState.update {
             when (it.deleteAllDataState) {
                 DeleteAllDataState.Deleted,
+                is DeleteAllDataState.DeletedCalendarEventsLeft,
                 DeleteAllDataState.Failed -> it.copy(deleteAllDataState = DeleteAllDataState.Hidden)
 
                 is DeleteAllDataState.Confirming,
@@ -425,6 +429,7 @@ class SettingsDetailViewModel @Inject constructor(
         data class Confirming(val counts: DataCounts) : DeleteAllDataState()
         data object Deleting : DeleteAllDataState()
         data object Deleted : DeleteAllDataState()
+        data class DeletedCalendarEventsLeft(val count: Int) : DeleteAllDataState()
         data object Failed : DeleteAllDataState()
     }
 

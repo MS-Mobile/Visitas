@@ -179,10 +179,15 @@
     <string name="privacy_policy_title">Política de privacidade</string>
     <string name="delete_all_data">Apagar todos os dados</string>
     <string name="delete_all_data_title">Apagar todos os dados?</string>
-    <string name="delete_all_data_message">Isto apaga deste celular:\n• Visitas: %1$d\n• Moradores: %2$d\n• Conversas: %3$d\n\nNão é possível desfazer. Os arquivos de backup que você criou e os relatórios de falhas já enviados não são afetados.</string>
+    <string name="delete_all_data_message">Isto apaga deste celular:\n• Visitas: %1$d\n• Moradores: %2$d\n• Conversas: %3$d\n\nOs eventos que o app adicionou à agenda também são removidos. Não é possível desfazer. Os arquivos de backup que você salvou ou compartilhou e os relatórios de falhas já enviados não são afetados.</string>
     <string name="delete_all_data_confirm">Apagar</string>
     <string name="delete_all_data_success">Todos os dados foram apagados</string>
     <string name="delete_all_data_failure">Não foi possível apagar os dados. Nada foi removido.</string>
+    <plurals name="delete_all_data_calendar_events_left">
+        <item quantity="one">Os dados foram apagados, mas %d evento não pôde ser removido da sua agenda.</item>
+        <item quantity="many">Os dados foram apagados, mas %d eventos não puderam ser removidos da sua agenda.</item>
+        <item quantity="other">Os dados foram apagados, mas %d eventos não puderam ser removidos da sua agenda.</item>
+    </plurals>
     <string name="address_lookup_disabled_message">Localização salva. A busca de endereço está desligada, então digite o endereço.</string>
     <string name="privacy_notice_title">Seus dados ficam no seu celular</string>
     <string name="privacy_notice_point_storage">Visitas, moradores e anotações ficam guardados só neste celular.</string>

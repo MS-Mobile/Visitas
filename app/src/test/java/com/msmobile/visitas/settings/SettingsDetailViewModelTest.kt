@@ -7,6 +7,7 @@ import com.msmobile.visitas.preference.PreferenceRepository
 import com.msmobile.visitas.preference.preferredCalendar
 import com.msmobile.visitas.preference.withPreferredCalendar
 import com.msmobile.visitas.privacy.DataCounts
+import com.msmobile.visitas.privacy.DeleteAllDataOutcome
 import com.msmobile.visitas.privacy.DeleteAllDataUseCase
 import com.msmobile.visitas.privacy.PrivacyPreferences
 import com.msmobile.visitas.privacy.PrivacySettings
@@ -576,6 +577,40 @@ class SettingsDetailViewModelTest {
     }
 
     @Test
+    fun `DeleteAllDataConfirmed reports the calendar events that could not be removed`() {
+        // Arrange
+        val viewModel = createViewModel(
+            deleteResult = Result.success(DeleteAllDataOutcome.DeletedCalendarEventsLeft(3))
+        )
+        viewModel.onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataClicked)
+
+        // Act
+        viewModel.onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataConfirmed)
+
+        // Assert
+        assertEquals(
+            SettingsDetailViewModel.DeleteAllDataState.DeletedCalendarEventsLeft(3),
+            viewModel.uiState.value.deleteAllDataState
+        )
+    }
+
+    @Test
+    fun `DeleteAllDataResultAcknowledged clears the calendar events left result`() {
+        // Arrange
+        val viewModel = createViewModel(
+            deleteResult = Result.success(DeleteAllDataOutcome.DeletedCalendarEventsLeft(3))
+        )
+        viewModel.onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataClicked)
+        viewModel.onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataConfirmed)
+
+        // Act
+        viewModel.onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataResultAcknowledged)
+
+        // Assert
+        assertEquals(SettingsDetailViewModel.DeleteAllDataState.Hidden, viewModel.uiState.value.deleteAllDataState)
+    }
+
+    @Test
     fun `DeleteAllDataDismissed closes the confirmation`() {
         // Arrange
         val viewModel = createViewModel()
@@ -632,7 +667,7 @@ class SettingsDetailViewModelTest {
         privacyPreferencesRef: MockReferenceHolder<PrivacyPreferences>? = null,
         privacySettingsRef: MockReferenceHolder<MutableStateFlow<PrivacySettings>>? = null,
         dataCounts: DataCounts = DataCounts(0, 0, 0),
-        deleteResult: Result<Unit> = Result.success(Unit)
+        deleteResult: Result<DeleteAllDataOutcome> = Result.success(DeleteAllDataOutcome.Deleted)
     ): SettingsDetailViewModel {
         val dispatchers = DispatcherProvider(io = mainDispatcherRule.dispatcher)
         val backupHandler = mock<BackupHandler>()

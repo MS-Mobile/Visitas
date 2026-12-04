@@ -181,10 +181,14 @@
     <string name="privacy_policy_title">Privacy policy</string>
     <string name="delete_all_data">Delete all data</string>
     <string name="delete_all_data_title">Delete all data?</string>
-    <string name="delete_all_data_message">This deletes from this phone:\n• Visits: %1$d\n• Householders: %2$d\n• Conversations: %3$d\n\nIt can\'t be undone. Backup files you created and crash reports already sent aren\'t affected.</string>
+    <string name="delete_all_data_message">This deletes from this phone:\n• Visits: %1$d\n• Householders: %2$d\n• Conversations: %3$d\n\nCalendar events the app added are removed too. It can\'t be undone. Backup files you saved or shared and crash reports already sent aren\'t affected.</string>
     <string name="delete_all_data_confirm">Delete</string>
     <string name="delete_all_data_success">All data deleted</string>
     <string name="delete_all_data_failure">Couldn\'t delete the data. Nothing was removed.</string>
+    <plurals name="delete_all_data_calendar_events_left">
+        <item quantity="one">All data deleted, but %d calendar event couldn\'t be removed from your calendar.</item>
+        <item quantity="other">All data deleted, but %d calendar events couldn\'t be removed from your calendar.</item>
+    </plurals>
     <string name="address_lookup_disabled_message">Location saved. Address lookup is off, so type the address.</string>
     <string name="privacy_notice_title">Your data stays on your phone</string>
     <string name="privacy_notice_point_storage">Visits, householders and notes are stored only on this phone.</string>

@@ -3,6 +3,7 @@ package com.msmobile.visitas
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.msmobile.visitas.navigation.AppDestination
+import com.msmobile.visitas.privacy.DataErasureEvents
 import com.msmobile.visitas.privacy.PrivacyPreferences
 import com.msmobile.visitas.util.DispatcherProvider
 import com.msmobile.visitas.util.IntentState
@@ -10,6 +11,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
@@ -24,6 +26,7 @@ typealias OnIntentStateHandled = () -> Unit
 class MainActivityViewModel
 @Inject constructor(
     private val privacyPreferences: PrivacyPreferences,
+    private val dataErasureEvents: DataErasureEvents,
     private val dispatchers: DispatcherProvider
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(
@@ -47,6 +50,13 @@ class MainActivityViewModel
             }
             .flowOn(dispatchers.io)
             .launchIn(viewModelScope)
+        // An erasure counted before this ViewModel existed happened before its back stacks did, so
+        // they never held deleted data; only later erasures need them trimmed.
+        val generationAtStart = dataErasureEvents.generation.value
+        dataErasureEvents.generation
+            .filter { it != generationAtStart }
+            .onEach { newState { copy(backStacksTrimPending = true) } }
+            .launchIn(viewModelScope)
     }
 
     fun onEvent(uiEvent: UiEvent) {
@@ -57,7 +67,12 @@ class MainActivityViewModel
             is UiEvent.IntentStateChanged -> intentStateChanged(uiEvent.intentState)
             is UiEvent.IntentStateHandled -> intentStateHandled()
             is UiEvent.PrivacyNoticeDismissed -> privacyNoticeDismissed()
+            is UiEvent.BackStacksTrimmed -> backStacksTrimmed()
         }
+    }
+
+    private fun backStacksTrimmed() {
+        newState { copy(backStacksTrimPending = false) }
     }
 
     private fun privacyNoticeDismissed() {
@@ -116,6 +131,7 @@ class MainActivityViewModel
         data class IntentStateChanged(val intentState: IntentState) : UiEvent()
         data object IntentStateHandled : UiEvent()
         data object PrivacyNoticeDismissed : UiEvent()
+        data object BackStacksTrimmed : UiEvent()
     }
 
     sealed class UiEventState {
@@ -131,6 +147,8 @@ class MainActivityViewModel
     data class UiState(
         val intentState: IntentState,
         val eventState: UiEventState,
-        val privacyNotice: PrivacyNoticeState = PrivacyNoticeState.Unknown
+        val privacyNotice: PrivacyNoticeState = PrivacyNoticeState.Unknown,
+        /** All data was erased: screens left open on deleted rows must close. */
+        val backStacksTrimPending: Boolean = false
     )
 }

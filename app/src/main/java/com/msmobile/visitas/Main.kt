@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -81,13 +82,15 @@ private fun MainContent(
     }
     // Read inside VisitasTheme, so transitions follow the theme's motion instead of fixed durations.
     val motionScheme = MaterialTheme.motionScheme
-    // After Delete all data no screen may stay open on a deleted visit or conversation. Settings is
-    // kept (with its ViewModel, which lives as long as its key stays in the stack) so it can confirm
-    // the deletion. It only captures the two remembered stacks, so a stale capture is harmless.
-    val trimStacksAfterDataDeletion = {
+    // After Delete all data no screen may stay open on a deleted visit or conversation: saving it
+    // would write the rows back. Settings is kept (with its ViewModel, which lives as long as its key
+    // stays in the stack) so it can confirm the deletion. Driven by the ViewModel rather than by
+    // Settings, so it also happens when the user left Settings (or the tab) while it was deleting.
+    LaunchedEffect(uiState.backStacksTrimPending) {
+        if (!uiState.backStacksTrimPending) return@LaunchedEffect
         visitsBackStack.removeAll { it != Tab.Visits.root && it != AppDestination.Settings }
         conversationsBackStack.removeAll { it != Tab.Conversations.root && it != AppDestination.Settings }
-        Unit
+        onEvent(MainActivityViewModel.UiEvent.BackStacksTrimmed)
     }
     val entryProviderFor = { backStack: NavBackStack<NavKey> ->
         appEntryProvider(
@@ -95,8 +98,7 @@ private fun MainContent(
             appScaffoldStateHolder = appScaffoldStateHolder,
             motionScheme = motionScheme,
             intentState = { intentState },
-            onIntentStateHandled = intentStateHandled,
-            onAllDataDeleted = trimStacksAfterDataDeletion
+            onIntentStateHandled = intentStateHandled
         )
     }
     val visitsEntries = rememberTabEntries(visitsBackStack, entryProviderFor(visitsBackStack))
@@ -196,8 +198,7 @@ private fun appEntryProvider(
     appScaffoldStateHolder: AppScaffoldStateHolder,
     motionScheme: MotionScheme,
     intentState: () -> IntentState,
-    onIntentStateHandled: OnIntentStateHandled,
-    onAllDataDeleted: () -> Unit
+    onIntentStateHandled: OnIntentStateHandled
 ): (NavKey) -> NavEntry<NavKey> {
     val onNavigate = { destination: AppDestination -> backStack.navigate(destination) }
     val onNavigateUp = { backStack.navigateUp() }
@@ -237,7 +238,6 @@ private fun appEntryProvider(
             SettingsScreen(
                 onNavigate = onNavigate,
                 onNavigateUp = onNavigateUp,
-                onAllDataDeleted = onAllDataDeleted,
                 appScaffoldState = appScaffoldStateHolder.stateFor(key)
             )
         }

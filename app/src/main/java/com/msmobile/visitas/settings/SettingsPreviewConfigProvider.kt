@@ -146,6 +146,15 @@ internal class SettingsPreviewConfigProvider : PreviewParameterProvider<Settings
                 versionName = APP_VERSION,
                 deleteAllDataState = SettingsDetailViewModel.DeleteAllDataState.Failed
             )
+        ),
+        SettingsPreviewConfig(
+            configName = "All Data Deleted Calendar Events Left Snackbar",
+            mainActivityUiState = previewMainActivityUiState,
+            uiState = SettingsDetailViewModel.UiState(
+                selectedMapEngine = VisitMapEngineOption.MapLibre,
+                versionName = APP_VERSION,
+                deleteAllDataState = SettingsDetailViewModel.DeleteAllDataState.DeletedCalendarEventsLeft(3)
+            )
         )
     )
 

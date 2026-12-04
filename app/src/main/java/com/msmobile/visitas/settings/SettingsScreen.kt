@@ -84,7 +84,6 @@ private const val DELETE_RESULT_SNACKBAR_MILLIS = 4_000L
 fun SettingsScreen(
     onNavigate: (AppDestination) -> Unit,
     onNavigateUp: () -> Unit,
-    onAllDataDeleted: () -> Unit,
     appScaffoldState: AppScaffoldState,
     viewModel: SettingsDetailViewModel = hiltViewModel()
 ) {
@@ -108,8 +107,7 @@ fun SettingsScreen(
     SettingsScreenContent(
         uiState = uiState,
         onEvent = onEvent,
-        onOpenPrivacyPolicy = { onNavigate(AppDestination.PrivacyPolicy) },
-        onAllDataDeleted = onAllDataDeleted
+        onOpenPrivacyPolicy = { onNavigate(AppDestination.PrivacyPolicy) }
     )
 }
 
@@ -122,8 +120,7 @@ private fun settingsTopNavigationActions(
 private fun SettingsScreenContent(
     uiState: SettingsDetailViewModel.UiState,
     onEvent: (SettingsDetailViewModel.UiEvent) -> Unit,
-    onOpenPrivacyPolicy: () -> Unit,
-    onAllDataDeleted: () -> Unit
+    onOpenPrivacyPolicy: () -> Unit
 ) {
     val context = LocalContext.current
     val createBackupSuccessMessage = stringResource(R.string.create_backup_success)
@@ -139,9 +136,15 @@ private fun SettingsScreenContent(
     }
 
     // The result snackbar of Delete all data goes away after a standard snackbar duration.
-    val deleteResultShown =
-        uiState.deleteAllDataState is SettingsDetailViewModel.DeleteAllDataState.Deleted ||
-            uiState.deleteAllDataState is SettingsDetailViewModel.DeleteAllDataState.Failed
+    val deleteResultShown = when (uiState.deleteAllDataState) {
+        SettingsDetailViewModel.DeleteAllDataState.Deleted,
+        is SettingsDetailViewModel.DeleteAllDataState.DeletedCalendarEventsLeft,
+        SettingsDetailViewModel.DeleteAllDataState.Failed -> true
+
+        is SettingsDetailViewModel.DeleteAllDataState.Confirming,
+        SettingsDetailViewModel.DeleteAllDataState.Deleting,
+        SettingsDetailViewModel.DeleteAllDataState.Hidden -> false
+    }
     LaunchedEffect(deleteResultShown) {
         if (!deleteResultShown) return@LaunchedEffect
         delay(DELETE_RESULT_SNACKBAR_MILLIS)
@@ -286,12 +289,23 @@ private fun SettingsScreenContent(
                 }
             }
 
-            when (uiState.deleteAllDataState) {
+            when (val deleteState = uiState.deleteAllDataState) {
                 SettingsDetailViewModel.DeleteAllDataState.Deleted -> RestoreBackupSnackbar(
                     modifier = Modifier
                         .snackbarPadding()
                         .semantics { liveRegion = LiveRegionMode.Polite },
                     message = stringResource(R.string.delete_all_data_success)
+                )
+
+                is SettingsDetailViewModel.DeleteAllDataState.DeletedCalendarEventsLeft -> RestoreBackupSnackbar(
+                    modifier = Modifier
+                        .snackbarPadding()
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                    message = pluralStringResource(
+                        R.plurals.delete_all_data_calendar_events_left,
+                        deleteState.count,
+                        deleteState.count
+                    )
                 )
 
                 SettingsDetailViewModel.DeleteAllDataState.Failed -> RestoreBackupSnackbar(
@@ -308,21 +322,11 @@ private fun SettingsScreenContent(
         }
     }
 
-    when (val deleteState = uiState.deleteAllDataState) {
-        is SettingsDetailViewModel.DeleteAllDataState.Confirming -> DeleteAllDataDialog(
-            counts = deleteState.counts,
-            onEvent = onEvent
-        )
-
-        // Keyed on Unit: Deleted is shown once, and the stacks are trimmed once, however often
-        // this recomposes while the snackbar is up.
-        SettingsDetailViewModel.DeleteAllDataState.Deleted -> LaunchedEffect(Unit) {
-            onAllDataDeleted()
-        }
-
-        SettingsDetailViewModel.DeleteAllDataState.Hidden,
-        SettingsDetailViewModel.DeleteAllDataState.Deleting,
-        SettingsDetailViewModel.DeleteAllDataState.Failed -> Unit
+    // Closing screens left open on deleted data is up to Main, which hears of the deletion through
+    // DataErasureEvents even when Settings is no longer on screen.
+    val deleteState = uiState.deleteAllDataState
+    if (deleteState is SettingsDetailViewModel.DeleteAllDataState.Confirming) {
+        DeleteAllDataDialog(counts = deleteState.counts, onEvent = onEvent)
     }
 
     PermissionRationaleSheet(
@@ -611,7 +615,6 @@ internal fun SettingsScreenPreview(
                 uiState = config.uiState,
                 onEvent = {},
                 onOpenPrivacyPolicy = {},
-                onAllDataDeleted = {}
             )
         }
     }

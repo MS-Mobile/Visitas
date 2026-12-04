@@ -36,7 +36,7 @@ class BackupHandler @Inject constructor(
                 }
 
                 // Create a temporary file in the cache directory
-                val tempDir = File(context.cacheDir, "backups").apply { mkdirs() }
+                val tempDir = File(context.cacheDir, BACKUPS_DIRECTORY).apply { mkdirs() }
                 val today = dateTimeProvider.nowDate()
                 val locale = localeProvider.getLocale()
                 val formatter = SimpleDateFormat(DATE_TIME_FORMAT, locale)
@@ -93,7 +93,7 @@ class BackupHandler @Inject constructor(
         return withContext(dispatcherProvider.io) {
             try {
                 // Create a temporary file for the decrypted backup
-                val unencryptedDatabaseFile = File(context.cacheDir, "backup_temp.db")
+                val unencryptedDatabaseFile = File(context.cacheDir, RESTORE_TEMP_DATABASE)
 
                 try {
                     val backupFileInputStream = context.contentResolver.openInputStream(uri)
@@ -128,6 +128,22 @@ class BackupHandler @Inject constructor(
                 logger.error(TAG, "Failed to restore backup", error)
                 Result.failure(IOException("Failed to restore backup: ${error.message}", error))
             }
+        }
+    }
+
+    /**
+     * Deletes the copies of the user's data that backups leave in the app's cache: every backup file
+     * created for sharing, and a decrypted restore database (with its journal files) a crash may have
+     * left behind. Returns whether everything was removed.
+     */
+    suspend fun deleteLocalCopies(): Boolean {
+        return withContext(dispatcherProvider.io) {
+            val backupsRemoved = File(context.cacheDir, BACKUPS_DIRECTORY).deleteRecursively()
+            val restoreCopiesRemoved = RESTORE_TEMP_SUFFIXES
+                .map { suffix -> File(context.cacheDir, RESTORE_TEMP_DATABASE + suffix) }
+                .map { file -> !file.exists() || file.delete() }
+                .all { it }
+            backupsRemoved && restoreCopiesRemoved
         }
     }
 
@@ -181,6 +197,9 @@ class BackupHandler @Inject constructor(
     companion object {
         private const val TAG = "BackupHandler"
         private const val DATE_TIME_FORMAT = "yyyy-MM-dd_hh-mm"
+        private const val BACKUPS_DIRECTORY = "backups"
+        private const val RESTORE_TEMP_DATABASE = "backup_temp.db"
+        private val RESTORE_TEMP_SUFFIXES = listOf("", "-wal", "-shm", "-journal")
 
         const val BACKUP_FILE_EXTENSION = ".visitas"
     }
