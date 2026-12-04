@@ -4,8 +4,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.VisibleForTesting
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,8 +22,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DateRange
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
@@ -35,7 +40,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Snackbar
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -48,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -60,6 +68,7 @@ import com.msmobile.visitas.util.scaffold.TopNavigationAction
 import com.msmobile.visitas.util.scaffold.topNavigationActions
 import com.msmobile.visitas.extension.RequestCalendarPermission
 import com.msmobile.visitas.extension.showShareIntent
+import com.msmobile.visitas.privacy.DataCounts
 import com.msmobile.visitas.ui.theme.PreviewFoldable
 import com.msmobile.visitas.ui.views.PermissionRationaleSheet
 import com.msmobile.visitas.ui.theme.PreviewPhone
@@ -70,13 +79,20 @@ import com.msmobile.visitas.util.cardInnerPadding
 import com.msmobile.visitas.util.snackbarPadding
 import com.msmobile.visitas.visit.VisitMapEngineOption
 import java.time.Duration
+import kotlinx.coroutines.delay
 
 private const val BACKUP_MIME_TYPE = "application/octet-stream"
 private val EVENT_DURATION_OPTIONS_MINUTES = listOf(15L, 30L, 45L, 60L, 90L, 120L)
+// Matches SnackbarDuration.Short, which the snackbar would get from a SnackbarHostState.
+private const val DELETE_RESULT_SNACKBAR_MILLIS = 4_000L
+// Material's disabled outline opacity (OutlinedButton's own disabled border uses the same).
+private const val DISABLED_BORDER_ALPHA = 0.12f
 
 @Composable
 fun SettingsScreen(
+    onNavigate: (AppDestination) -> Unit,
     onNavigateUp: () -> Unit,
+    onAllDataDeleted: () -> Unit,
     appScaffoldState: AppScaffoldState,
     viewModel: SettingsDetailViewModel = hiltViewModel()
 ) {
@@ -99,7 +115,9 @@ fun SettingsScreen(
 
     SettingsScreenContent(
         uiState = uiState,
-        onEvent = onEvent
+        onEvent = onEvent,
+        onOpenPrivacyPolicy = { onNavigate(AppDestination.PrivacyPolicy) },
+        onAllDataDeleted = onAllDataDeleted
     )
 }
 
@@ -111,7 +129,9 @@ private fun settingsTopNavigationActions(
 @Composable
 private fun SettingsScreenContent(
     uiState: SettingsDetailViewModel.UiState,
-    onEvent: (SettingsDetailViewModel.UiEvent) -> Unit
+    onEvent: (SettingsDetailViewModel.UiEvent) -> Unit,
+    onOpenPrivacyPolicy: () -> Unit,
+    onAllDataDeleted: () -> Unit
 ) {
     val context = LocalContext.current
     val createBackupSuccessMessage = stringResource(R.string.create_backup_success)
@@ -126,6 +146,16 @@ private fun SettingsScreenContent(
         context.showShareIntent(shareUri, BACKUP_MIME_TYPE)
     }
 
+    // The result snackbar of Delete all data goes away after a standard snackbar duration.
+    val deleteResultShown =
+        uiState.deleteAllDataState is SettingsDetailViewModel.DeleteAllDataState.Deleted ||
+            uiState.deleteAllDataState is SettingsDetailViewModel.DeleteAllDataState.Failed
+    LaunchedEffect(deleteResultShown) {
+        if (!deleteResultShown) return@LaunchedEffect
+        delay(DELETE_RESULT_SNACKBAR_MILLIS)
+        onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataResultAcknowledged)
+    }
+
     // Scrolls so the calendar options stay reachable on short screens and large font scales. The
     // minimum height keeps the version line pinned to the bottom whenever everything fits.
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -138,6 +168,12 @@ private fun SettingsScreenContent(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Top
         ) {
+            PrivacySection(
+                uiState = uiState,
+                onEvent = onEvent,
+                onOpenPrivacyPolicy = onOpenPrivacyPolicy
+            )
+
             SettingsSection(title = stringResource(R.string.settings_section_backup)) {
                 OutlinedButton(
                     modifier = Modifier.fillMaxWidth(),
@@ -257,7 +293,40 @@ private fun SettingsScreenContent(
                     // Do nothing
                 }
             }
+
+            when (uiState.deleteAllDataState) {
+                SettingsDetailViewModel.DeleteAllDataState.Deleted -> RestoreBackupSnackbar(
+                    modifier = Modifier.snackbarPadding(),
+                    message = stringResource(R.string.delete_all_data_success)
+                )
+
+                SettingsDetailViewModel.DeleteAllDataState.Failed -> RestoreBackupSnackbar(
+                    modifier = Modifier.snackbarPadding(),
+                    message = stringResource(R.string.delete_all_data_failure)
+                )
+
+                is SettingsDetailViewModel.DeleteAllDataState.Confirming,
+                SettingsDetailViewModel.DeleteAllDataState.Deleting,
+                SettingsDetailViewModel.DeleteAllDataState.Hidden -> Unit
+            }
         }
+    }
+
+    when (val deleteState = uiState.deleteAllDataState) {
+        is SettingsDetailViewModel.DeleteAllDataState.Confirming -> DeleteAllDataDialog(
+            counts = deleteState.counts,
+            onEvent = onEvent
+        )
+
+        // Keyed on Unit: Deleted is shown once, and the stacks are trimmed once, however often
+        // this recomposes while the snackbar is up.
+        SettingsDetailViewModel.DeleteAllDataState.Deleted -> LaunchedEffect(Unit) {
+            onAllDataDeleted()
+        }
+
+        SettingsDetailViewModel.DeleteAllDataState.Hidden,
+        SettingsDetailViewModel.DeleteAllDataState.Deleting,
+        SettingsDetailViewModel.DeleteAllDataState.Failed -> Unit
     }
 
     PermissionRationaleSheet(
@@ -282,6 +351,139 @@ private fun SettingsScreenContent(
             }
         )
     }
+}
+
+@Composable
+private fun ColumnScope.PrivacySection(
+    uiState: SettingsDetailViewModel.UiState,
+    onEvent: (SettingsDetailViewModel.UiEvent) -> Unit,
+    onOpenPrivacyPolicy: () -> Unit
+) {
+    val deleting = uiState.deleteAllDataState is SettingsDetailViewModel.DeleteAllDataState.Deleting
+    SettingsSection(title = stringResource(R.string.settings_section_privacy)) {
+        PrivacySwitchRow(
+            title = stringResource(R.string.privacy_crash_reporting_title),
+            subtitle = stringResource(R.string.privacy_crash_reporting_subtitle),
+            checked = uiState.crashReportingEnabled,
+            onCheckedChange = { enabled ->
+                onEvent(SettingsDetailViewModel.UiEvent.CrashReportingToggled(enabled))
+            }
+        )
+        PrivacySwitchRow(
+            title = stringResource(R.string.privacy_address_lookup_title),
+            subtitle = stringResource(R.string.privacy_address_lookup_subtitle),
+            checked = uiState.addressLookupEnabled,
+            onCheckedChange = { enabled ->
+                onEvent(SettingsDetailViewModel.UiEvent.AddressLookupToggled(enabled))
+            }
+        )
+        PrivacySwitchRow(
+            title = stringResource(R.string.privacy_online_map_title),
+            subtitle = stringResource(R.string.privacy_online_map_subtitle),
+            checked = uiState.onlineMapEnabled,
+            onCheckedChange = { enabled ->
+                onEvent(SettingsDetailViewModel.UiEvent.OnlineMapToggled(enabled))
+            }
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        OutlinedButton(
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onOpenPrivacyPolicy
+        ) {
+            Text(text = stringResource(R.string.privacy_policy_title))
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // Disabled while deleting: a second tap would reopen the confirmation mid-deletion.
+        OutlinedButton(
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !deleting,
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            border = BorderStroke(
+                width = 1.dp,
+                color = if (deleting) {
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_BORDER_ALPHA)
+                } else {
+                    MaterialTheme.colorScheme.error
+                }
+            ),
+            onClick = { onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataClicked) }
+        ) {
+            Text(text = stringResource(R.string.delete_all_data))
+        }
+
+        // Shown here rather than with the loading indicator further down, which can be below the
+        // fold while the user is looking at the Delete button they just tapped.
+        if (deleting) {
+            Spacer(modifier = Modifier.height(16.dp))
+            CircularProgressIndicator()
+        }
+    }
+}
+
+@Composable
+private fun PrivacySwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = title, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(modifier = Modifier.width(16.dp))
+        // The row is the toggle target, so the switch itself takes no clicks (one TalkBack stop).
+        Switch(checked = checked, onCheckedChange = null)
+    }
+}
+
+@Composable
+private fun DeleteAllDataDialog(
+    counts: DataCounts,
+    onEvent: (SettingsDetailViewModel.UiEvent) -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = { onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataDismissed) },
+        title = { Text(text = stringResource(R.string.delete_all_data_title)) },
+        text = {
+            Text(
+                text = stringResource(
+                    R.string.delete_all_data_message,
+                    counts.visits,
+                    counts.householders,
+                    counts.conversations
+                )
+            )
+        },
+        confirmButton = {
+            TextButton(
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                onClick = { onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataConfirmed) }
+            ) {
+                Text(text = stringResource(R.string.delete_all_data_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataDismissed) }) {
+                Text(text = stringResource(R.string.cancel))
+            }
+        }
+    )
 }
 
 @Composable
@@ -544,7 +746,9 @@ internal fun SettingsScreenPreview(
         ) {
             SettingsScreenContent(
                 uiState = config.uiState,
-                onEvent = {}
+                onEvent = {},
+                onOpenPrivacyPolicy = {},
+                onAllDataDeleted = {}
             )
         }
     }

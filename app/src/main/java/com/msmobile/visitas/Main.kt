@@ -80,13 +80,22 @@ private fun MainContent(
     }
     // Read inside VisitasTheme, so transitions follow the theme's motion instead of fixed durations.
     val motionScheme = MaterialTheme.motionScheme
+    // After Delete all data no screen may stay open on a deleted visit or conversation. Settings is
+    // kept (with its ViewModel, which lives as long as its key stays in the stack) so it can confirm
+    // the deletion. It only captures the two remembered stacks, so a stale capture is harmless.
+    val trimStacksAfterDataDeletion = {
+        visitsBackStack.removeAll { it != Tab.Visits.root && it != AppDestination.Settings }
+        conversationsBackStack.removeAll { it != Tab.Conversations.root && it != AppDestination.Settings }
+        Unit
+    }
     val entryProviderFor = { backStack: NavBackStack<NavKey> ->
         appEntryProvider(
             backStack = backStack,
             appScaffoldStateHolder = appScaffoldStateHolder,
             motionScheme = motionScheme,
             intentState = { intentState },
-            onIntentStateHandled = intentStateHandled
+            onIntentStateHandled = intentStateHandled,
+            onAllDataDeleted = trimStacksAfterDataDeletion
         )
     }
     val visitsEntries = rememberTabEntries(visitsBackStack, entryProviderFor(visitsBackStack))
@@ -172,7 +181,8 @@ private fun appEntryProvider(
     appScaffoldStateHolder: AppScaffoldStateHolder,
     motionScheme: MotionScheme,
     intentState: () -> IntentState,
-    onIntentStateHandled: OnIntentStateHandled
+    onIntentStateHandled: OnIntentStateHandled,
+    onAllDataDeleted: () -> Unit
 ): (NavKey) -> NavEntry<NavKey> {
     val onNavigate = { destination: AppDestination -> backStack.navigate(destination) }
     val onNavigateUp = { backStack.navigateUp() }
@@ -210,7 +220,9 @@ private fun appEntryProvider(
         }
         entry<AppDestination.Settings>(metadata = detailMetadata) { key ->
             SettingsScreen(
+                onNavigate = onNavigate,
                 onNavigateUp = onNavigateUp,
+                onAllDataDeleted = onAllDataDeleted,
                 appScaffoldState = appScaffoldStateHolder.stateFor(key)
             )
         }
