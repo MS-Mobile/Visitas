@@ -219,6 +219,8 @@ Expected: PASS (2 tests).
 Run: `sh scripts/verify-room-schemas.sh --export-only` then `sh scripts/verify-room-schemas.sh`
 Expected: `app/schemas/com.msmobile.visitas.VisitasDatabase/20.json` created; the verify run passes.
 
+Backups need no code change: `BackupHandler` opens a backup file as a `VisitasDatabase`, so migration 19→20 runs on old backups and their preference row gets the same defaults (all on, notice unseen) before it is copied.
+
 - [ ] **Step 10: Commit**
 
 The pre-commit hook runs `BackupHandlerTest` because `VisitasDatabase.kt` changed — start the emulator first (`emulator -avd Pixel_10a`, wait for `adb shell getprop sys.boot_completed` = 1).
@@ -450,9 +452,9 @@ All later tasks use these names. Add each block just before `</resources>`.
     <string name="privacy_policy_location_heading">Location</string>
     <string name="privacy_policy_location_body">Visitas uses your precise location only while the app is open: to save where a visit takes place, to show visits near you and to draw your route on the map. It never uses your location in the background.</string>
     <string name="privacy_policy_leaves_heading">What leaves your phone</string>
-    <string name="privacy_policy_leaves_body">Some features use online services. Each one can be turned off in Settings → Privacy.\n• Google receives a location\'s coordinates when address lookup fills in an address.\n• Map image providers (OpenFreeMap, OpenStreetMap and CARTO) see which area of the map you are viewing. They don\'t receive names, notes or your visit list.\n• Sentry receives crash reports and diagnostics, such as the device model and what the app was doing. It never receives screenshots or what is shown on screen.\nWhen you tap the navigation button, the address is sent to the navigation app you choose, such as Google Maps or Uber.</string>
+    <string name="privacy_policy_leaves_body">Some features use online services. Each one can be turned off in Settings → Privacy.\n• Google receives a location\'s coordinates when address lookup fills in an address.\n• Map image providers (OpenFreeMap, OpenStreetMap and CARTO) see which area of the map you are viewing. They don\'t receive names, notes or your visit list.\n• Sentry receives crash reports and diagnostics, such as the device model and what the app was doing. It never receives screenshots or what is shown on screen.\nWhen you tap the navigation button, the address is sent to the navigation app you choose, such as Google Maps or Uber.\n• If you turn on “Add visits to calendar”, each return visit and Bible study is added to the calendar you pick, with the householder\'s name and the subject. Your calendar app may sync it to your calendar account, such as Google Calendar.\n• If you ask Gemini about your visits, Gemini receives the names and addresses it asks for and handles them under Google\'s terms.</string>
     <string name="privacy_policy_controls_heading">Your controls</string>
-    <string name="privacy_policy_controls_body">In Settings → Privacy you can turn off crash reporting, address lookup and the online map, and delete all data from this phone at any time.</string>
+    <string name="privacy_policy_controls_body">In Settings → Privacy you can turn off crash reporting, address lookup and the online map, and delete all data from this phone at any time. Calendar events are controlled by “Add visits to calendar” in Settings → Calendar.</string>
     <string name="privacy_policy_people_heading">People you visit</string>
     <string name="privacy_policy_people_body">The app stores details about other people. Record only what you need for your visits, and delete householders and notes you no longer need.</string>
     <string name="privacy_policy_rights_heading">Your rights</string>
@@ -495,9 +497,9 @@ All later tasks use these names. Add each block just before `</resources>`.
     <string name="privacy_policy_location_heading">Localização</string>
     <string name="privacy_policy_location_body">O Visitas usa sua localização precisa só enquanto o app está aberto: para salvar onde a visita acontece, para mostrar visitas perto de você e para traçar seu trajeto no mapa. Ele nunca usa sua localização em segundo plano.</string>
     <string name="privacy_policy_leaves_heading">O que sai do seu celular</string>
-    <string name="privacy_policy_leaves_body">Alguns recursos usam serviços online. Cada um pode ser desligado em Configurações → Privacidade.\n• O Google recebe as coordenadas de uma localização quando a busca de endereço preenche um endereço.\n• Os provedores de imagens do mapa (OpenFreeMap, OpenStreetMap e CARTO) veem qual área do mapa você está olhando. Eles não recebem nomes, anotações nem sua lista de visitas.\n• O Sentry recebe relatórios de falhas e diagnósticos, como o modelo do aparelho e o que o app estava fazendo. Ele nunca recebe capturas de tela nem o que aparece na tela.\nQuando você toca no botão de navegação, o endereço é enviado ao app de navegação que você escolher, como Google Maps ou Uber.</string>
+    <string name="privacy_policy_leaves_body">Alguns recursos usam serviços online. Cada um pode ser desligado em Configurações → Privacidade.\n• O Google recebe as coordenadas de uma localização quando a busca de endereço preenche um endereço.\n• Os provedores de imagens do mapa (OpenFreeMap, OpenStreetMap e CARTO) veem qual área do mapa você está olhando. Eles não recebem nomes, anotações nem sua lista de visitas.\n• O Sentry recebe relatórios de falhas e diagnósticos, como o modelo do aparelho e o que o app estava fazendo. Ele nunca recebe capturas de tela nem o que aparece na tela.\nQuando você toca no botão de navegação, o endereço é enviado ao app de navegação que você escolher, como Google Maps ou Uber.\n• Se você ligar “Adicionar visitas à agenda”, cada revisita e estudo bíblico é adicionado à agenda escolhida, com o nome do morador e o assunto. Seu app de agenda pode sincronizá-lo com sua conta, como o Google Agenda.\n• Se você perguntar ao Gemini sobre suas visitas, o Gemini recebe os nomes e endereços que pedir e os trata segundo os termos do Google.</string>
     <string name="privacy_policy_controls_heading">Seus controles</string>
-    <string name="privacy_policy_controls_body">Em Configurações → Privacidade você pode desligar os relatórios de falhas, a busca de endereço e o mapa online, e apagar todos os dados deste celular a qualquer momento.</string>
+    <string name="privacy_policy_controls_body">Em Configurações → Privacidade você pode desligar os relatórios de falhas, a busca de endereço e o mapa online, e apagar todos os dados deste celular a qualquer momento. Os eventos da agenda são controlados por “Adicionar visitas à agenda”, em Configurações → Agenda.</string>
     <string name="privacy_policy_people_heading">Pessoas que você visita</string>
     <string name="privacy_policy_people_body">O app guarda informações sobre outras pessoas. Registre só o que você precisa para as visitas e apague moradores e anotações que não forem mais necessários.</string>
     <string name="privacy_policy_rights_heading">Seus direitos</string>
@@ -540,9 +542,9 @@ All later tasks use these names. Add each block just before `</resources>`.
     <string name="privacy_policy_location_heading">Ubicación</string>
     <string name="privacy_policy_location_body">Visitas usa tu ubicación precisa solo mientras la app está abierta: para guardar dónde ocurre una visita, para mostrar las visitas cercanas y para trazar tu ruta en el mapa. Nunca usa tu ubicación en segundo plano.</string>
     <string name="privacy_policy_leaves_heading">Lo que sale de tu teléfono</string>
-    <string name="privacy_policy_leaves_body">Algunas funciones usan servicios en línea. Cada una se puede desactivar en Configuración → Privacidad.\n• Google recibe las coordenadas de una ubicación cuando la búsqueda de dirección completa una dirección.\n• Los proveedores de imágenes del mapa (OpenFreeMap, OpenStreetMap y CARTO) ven qué zona del mapa estás mirando. No reciben nombres, notas ni tu lista de visitas.\n• Sentry recibe informes de fallos y diagnósticos, como el modelo del dispositivo y lo que la app estaba haciendo. Nunca recibe capturas de pantalla ni lo que se muestra en pantalla.\nCuando tocas el botón de navegación, la dirección se envía a la app de navegación que elijas, como Google Maps o Uber.</string>
+    <string name="privacy_policy_leaves_body">Algunas funciones usan servicios en línea. Cada una se puede desactivar en Configuración → Privacidad.\n• Google recibe las coordenadas de una ubicación cuando la búsqueda de dirección completa una dirección.\n• Los proveedores de imágenes del mapa (OpenFreeMap, OpenStreetMap y CARTO) ven qué zona del mapa estás mirando. No reciben nombres, notas ni tu lista de visitas.\n• Sentry recibe informes de fallos y diagnósticos, como el modelo del dispositivo y lo que la app estaba haciendo. Nunca recibe capturas de pantalla ni lo que se muestra en pantalla.\nCuando tocas el botón de navegación, la dirección se envía a la app de navegación que elijas, como Google Maps o Uber.\n• Si activas “Agregar visitas al calendario”, cada revisita y estudio bíblico se agrega al calendario que elijas, con el nombre del residente y el tema. Tu app de calendario puede sincronizarlo con tu cuenta, como Google Calendar.\n• Si le preguntas a Gemini sobre tus visitas, Gemini recibe los nombres y direcciones que pida y los trata según los términos de Google.</string>
     <string name="privacy_policy_controls_heading">Tus controles</string>
-    <string name="privacy_policy_controls_body">En Configuración → Privacidad puedes desactivar los informes de fallos, la búsqueda de dirección y el mapa en línea, y borrar todos los datos de este teléfono en cualquier momento.</string>
+    <string name="privacy_policy_controls_body">En Configuración → Privacidad puedes desactivar los informes de fallos, la búsqueda de dirección y el mapa en línea, y borrar todos los datos de este teléfono en cualquier momento. Los eventos del calendario se controlan con “Agregar visitas al calendario”, en Configuración → Calendario.</string>
     <string name="privacy_policy_people_heading">Personas que visitas</string>
     <string name="privacy_policy_people_body">La app guarda información sobre otras personas. Registra solo lo que necesitas para tus visitas y borra los residentes y las notas que ya no necesites.</string>
     <string name="privacy_policy_rights_heading">Tus derechos</string>
@@ -550,6 +552,8 @@ All later tasks use these names. Add each block just before `</resources>`.
     <string name="privacy_policy_changes_heading">Cambios en esta política</string>
     <string name="privacy_policy_changes_body">Si esta política cambia, la app muestra aquí la nueva versión con una nueva fecha.</string>
 ```
+
+The quoted setting names in `privacy_policy_leaves_body` / `privacy_policy_controls_body` match the existing `settings_add_visits_to_calendar` and `settings_section_calendar` strings in each locale; keep them in sync if those labels change.
 
 - [ ] **Step 4: Verify resources compile**
 
@@ -581,7 +585,9 @@ package com.msmobile.visitas.privacy
 
 import com.msmobile.visitas.util.DispatcherProvider
 import com.msmobile.visitas.util.MainDispatcherRule
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -596,8 +602,9 @@ class CrashReportingTest {
     @Test
     fun `starts Sentry when crash reporting is on`() = runTest {
         val controller = RecordingSentryController()
-        createCrashReporting(MutableStateFlow(settings(crashReporting = true)), controller)
-            .start(backgroundScope)
+        createCrashReporting(MutableStateFlow(settings(crashReporting = true)), controller, backgroundScope)
+            .start()
+        runCurrent()
 
         assertEquals(listOf("start"), controller.calls)
     }
@@ -606,10 +613,14 @@ class CrashReportingTest {
     fun `stops Sentry when the switch is turned off and starts it again when turned on`() = runTest {
         val controller = RecordingSentryController()
         val flow = MutableStateFlow(settings(crashReporting = true))
-        createCrashReporting(flow, controller).start(backgroundScope)
+        createCrashReporting(flow, controller, backgroundScope).start()
+        runCurrent()
 
+        // StateFlow conflates: let the collector see each value before setting the next.
         flow.value = settings(crashReporting = false)
+        runCurrent()
         flow.value = settings(crashReporting = true)
+        runCurrent()
 
         assertEquals(listOf("start", "stop", "start"), controller.calls)
     }
@@ -618,22 +629,25 @@ class CrashReportingTest {
     fun `ignores changes to other privacy settings`() = runTest {
         val controller = RecordingSentryController()
         val flow = MutableStateFlow(settings(crashReporting = true))
-        createCrashReporting(flow, controller).start(backgroundScope)
+        createCrashReporting(flow, controller, backgroundScope).start()
+        runCurrent()
 
         flow.value = settings(crashReporting = true).copy(onlineMapEnabled = false)
+        runCurrent()
 
         assertEquals(listOf("start"), controller.calls)
     }
 
     private fun createCrashReporting(
         settings: MutableStateFlow<PrivacySettings>,
-        controller: SentryController
+        controller: SentryController,
+        scope: CoroutineScope
     ): CrashReporting {
         val privacyPreferences = mock<PrivacyPreferences> {
             on { this.settings } doReturn settings
         }
         val dispatchers = DispatcherProvider(io = mainDispatcherRule.dispatcher, main = mainDispatcherRule.dispatcher)
-        return CrashReporting(privacyPreferences, controller, dispatchers)
+        return CrashReporting(privacyPreferences, controller, dispatchers, scope)
     }
 
     private fun settings(crashReporting: Boolean) = PrivacySettings(
@@ -651,7 +665,7 @@ class CrashReportingTest {
 }
 ```
 
-`MainDispatcherRule.dispatcher` is an `UnconfinedTestDispatcher`, so `backgroundScope` collection runs eagerly.
+`backgroundScope` runs on the test scheduler, so each `runCurrent()` lets the collector process what was emitted.
 
 - [ ] **Step 2: Run test to verify it fails**
 
@@ -708,6 +722,7 @@ class AndroidSentryController(private val context: Context) : SentryController {
 ```kotlin
 package com.msmobile.visitas.privacy
 
+import com.msmobile.visitas.di.ApplicationScope
 import com.msmobile.visitas.util.DispatcherProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -727,9 +742,10 @@ import javax.inject.Singleton
 class CrashReporting @Inject constructor(
     private val privacyPreferences: PrivacyPreferences,
     private val sentryController: SentryController,
-    private val dispatchers: DispatcherProvider
+    private val dispatchers: DispatcherProvider,
+    @ApplicationScope private val scope: CoroutineScope
 ) {
-    fun start(scope: CoroutineScope): Job {
+    fun start(): Job {
         return privacyPreferences.settings
             .map { it.crashReportingEnabled }
             .distinctUntilChanged()
@@ -771,8 +787,6 @@ class VisitasApp : Application(), AppFunctionConfiguration.Provider {
 
     @Inject lateinit var crashReporting: CrashReporting
 
-    @Inject @ApplicationScope lateinit var applicationScope: CoroutineScope
-
     override val appFunctionConfiguration: AppFunctionConfiguration
         get() = AppFunctionConfiguration.Builder()
             .addEnclosingClassFactory(VisitAppFunctions::class.java) { visitAppFunctions }
@@ -780,13 +794,13 @@ class VisitasApp : Application(), AppFunctionConfiguration.Provider {
 
     override fun onCreate() {
         super.onCreate()
-        crashReporting.start(applicationScope)
+        crashReporting.start()
         householderLocalityBackfill.start()
     }
 }
 ```
 
-Imports: remove `io.sentry.android.core.SentryAndroid`; add `com.msmobile.visitas.di.ApplicationScope`, `com.msmobile.visitas.privacy.CrashReporting`, `kotlinx.coroutines.CoroutineScope`.
+Imports: remove `io.sentry.android.core.SentryAndroid`; add `com.msmobile.visitas.privacy.CrashReporting`.
 
 - [ ] **Step 7: Run tests and build**
 

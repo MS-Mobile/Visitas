@@ -106,6 +106,9 @@ Parts, in order:
      online map is on.
    - Sentry — crash reports and diagnostics, without screen content, when crash reporting is on.
    - The navigation app the user chooses — the address the user sends it.
+   - The user's calendar (and its sync account) — householder name and subject of return visits
+     and Bible studies, when "Add visits to calendar" is on.
+   - Gemini — names and addresses it requests through the app's AppFunctions.
 5. **Your controls** — the three switches and Delete all data.
 6. **People you visit** — the user records other people's details; keep notes to what is needed
    and delete them when no longer useful.
