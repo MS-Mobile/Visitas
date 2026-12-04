@@ -1,6 +1,7 @@
 package com.msmobile.visitas.householder
 
 import com.msmobile.visitas.di.ApplicationScope
+import com.msmobile.visitas.privacy.PrivacyPreferences
 import com.msmobile.visitas.util.AddressProvider
 import com.msmobile.visitas.util.AddressProvider.LocalityLookup
 import com.msmobile.visitas.util.LocalityBackfillFlag
@@ -28,6 +29,7 @@ class HouseholderLocalityBackfill @Inject constructor(
     private val addressProvider: AddressProvider,
     private val backfillFlag: LocalityBackfillFlag,
     @param:ApplicationScope private val applicationScope: CoroutineScope,
+    private val privacyPreferences: PrivacyPreferences,
     private val logger: Logger
 ) {
     private val lock = Any()
@@ -58,6 +60,8 @@ class HouseholderLocalityBackfill @Inject constructor(
     private suspend fun backfill() {
         try {
             if (backfillFlag.isDone()) return
+            // Not marked done: turning address lookup back on lets the next launch fill them in.
+            if (!privacyPreferences.get().addressLookupEnabled) return
             if (!addressProvider.isGeocoderAvailable()) return
             var anyLookupFailed = false
             householderDao.listMissingLocality().forEach { householder ->

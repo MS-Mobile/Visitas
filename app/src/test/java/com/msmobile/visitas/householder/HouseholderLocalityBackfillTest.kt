@@ -1,5 +1,7 @@
 package com.msmobile.visitas.householder
 
+import com.msmobile.visitas.privacy.PrivacyPreferences
+import com.msmobile.visitas.privacy.PrivacySettings
 import com.msmobile.visitas.util.AddressProvider
 import com.msmobile.visitas.util.AddressProvider.LocalityLookup
 import com.msmobile.visitas.util.LocalityBackfillFlag
@@ -231,10 +233,33 @@ class HouseholderLocalityBackfillTest {
             .fillLocality(householder.id, LATITUDE_A, LONGITUDE, "Centro", "Criciúma")
     }
 
+    @Test
+    fun `start while address lookup is off does nothing and leaves the flag unset`() = runTest {
+        // Arrange
+        val addressProviderRef = MockReferenceHolder<AddressProvider>()
+        val flagRef = MockReferenceHolder<LocalityBackfillFlag>()
+        val backfill = createBackfill(
+            scope = this,
+            addressLookupEnabled = false,
+            householders = listOf(householder(LATITUDE_A)),
+            lookups = mapOf(LATITUDE_A to LocalityLookup.Found("Rio Maina", "Criciúma")),
+            addressProviderRef = addressProviderRef,
+            flagRef = flagRef
+        )
+
+        // Act
+        backfill.start().join()
+
+        // Assert
+        verify(requireNotNull(addressProviderRef.value), never()).lookupLocality(any(), any())
+        verify(requireNotNull(flagRef.value), never()).markDone()
+    }
+
     private fun createBackfill(
         scope: CoroutineScope,
         isDone: Boolean = false,
         geocoderAvailable: Boolean = true,
+        addressLookupEnabled: Boolean = true,
         householders: List<Householder> = emptyList(),
         lookups: Map<Double, LocalityLookup> = emptyMap(),
         lookupGate: CompletableDeferred<Unit>? = null,
@@ -261,6 +286,14 @@ class HouseholderLocalityBackfillTest {
         val flag = mock<LocalityBackfillFlag> {
             on { isDone() } doReturn isDone
         }
+        val privacyPreferences = mock<PrivacyPreferences> {
+            onBlocking { get() } doReturn PrivacySettings(
+                crashReportingEnabled = true,
+                addressLookupEnabled = addressLookupEnabled,
+                onlineMapEnabled = true,
+                hasSeenPrivacyNotice = true
+            )
+        }
         val logger = mock<Logger>()
         addressProviderRef?.value = addressProvider
         daoRef?.value = dao
@@ -271,6 +304,7 @@ class HouseholderLocalityBackfillTest {
             addressProvider = addressProvider,
             backfillFlag = flag,
             applicationScope = scope,
+            privacyPreferences = privacyPreferences,
             logger = logger
         )
     }
