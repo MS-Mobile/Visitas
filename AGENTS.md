@@ -21,7 +21,7 @@ com.msmobile.visitas/
 ├── fieldservice/   # Field service timer tracking
 ├── summary/        # Monthly statistics summary
 ├── backup/         # Backup/restore ViewModel + Sheet composable
-├── routing/        # OSRM route optimization (OsrmRoutingProvider, OsrmService)
+├── routing/        # On-device visit route ordering (RouteOptimizer)
 ├── migration/      # Room migration objects (MIGRATION_1_2 … MIGRATION_5_6)
 ├── serialization/  # Moshi adapters (LocalDateTime, UUID, SerializationFactory)
 ├── preference/     # Single-row user preferences (Room entity)
@@ -215,8 +215,7 @@ Modifying `VisitasDatabase.kt` triggers `BackupHandlerTest` automatically (requi
 ## External Integrations
 | Concern | Library / Service |
 |---|---|
-| Route optimization | OSRM (self-hosted) via Retrofit — `routing/OsrmService.kt` |
-| Error monitoring | Sentry (`sentry-android`, `sentry-compose`, `sentry-okhttp`) |
+| Error monitoring | Sentry (`sentry-android`, `sentry-compose`, `sentry-android-sqlite`) — no screenshots, view hierarchy or session replay, so Sentry never receives what is on screen |
 | Location | Google Play Services `FusedLocationProviderClient` |
 | Backup encryption | `androidx.security:security-crypto` via `EncryptionHandler` |
 | In-app update | Google Play `app-update-ktx` |

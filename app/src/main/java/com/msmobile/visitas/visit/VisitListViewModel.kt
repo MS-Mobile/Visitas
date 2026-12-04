@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.msmobile.visitas.extension.containsAllWords
 import com.msmobile.visitas.preference.PreferenceRepository
+import com.msmobile.visitas.routing.RouteOptimizer
 import com.msmobile.visitas.util.AddressProvider
 import com.msmobile.visitas.util.DateTimeProvider
 import com.msmobile.visitas.util.SyncVisitCalendarEventUseCase
@@ -53,7 +54,7 @@ constructor(
     private val addressProvider: AddressProvider,
     private val userLocationProvider: UserLocationProvider,
     private val permissionChecker: PermissionChecker,
-    private val osrmRoutingProvider: com.msmobile.visitas.routing.OsrmRoutingProvider,
+    private val routeOptimizer: RouteOptimizer,
     private val syncVisitCalendarEvent: SyncVisitCalendarEventUseCase,
     private val dateTimeProvider: DateTimeProvider,
     private val savedStateHandle: SavedStateHandle
@@ -552,7 +553,7 @@ constructor(
     private fun updateVisitMapState(input: VisitMapInput) {
         val (showVisitMapSheet, hasUserLocation, visitList) = input
 
-        // The route comes from OSRM, so it is only worth calculating while the map is on screen
+        // The route is only shown on the map, so it is only worth calculating while the map is on screen
         if (!showVisitMapSheet) {
             nextRouteCalcJob?.cancel()
             return
@@ -664,7 +665,6 @@ constructor(
             return VisitMapState.Empty
         }
 
-        // Launch route optimization in background
         val mapData = fetchOptimizedRoute(visitMapData)
         val serializedMapData = visitMapAdapter.toJson(mapData) ?: return VisitMapState.Error
         val newMapState = VisitMapState.Visits(serialized = serializedMapData)
@@ -685,21 +685,17 @@ constructor(
                 mapData.householderLatitude to mapData.householderLongitude
             }
 
-            val routeResult = osrmRoutingProvider.optimizeVisitRoute(
+            val orderedVisits = routeOptimizer.optimizeVisitRoute(
                 currentLocation = currentCoordinates,
                 visitLocations = visitLocations
             )
 
-            // Update visit map data with optimized order and route geometry
             val optimizedVisitMapDataList = visitMapData.mapIndexedNotNull { visitIndex, mapData ->
-                val optimizedVisit = routeResult.orderedVisits.find { optimizedVisit ->
+                val optimizedVisit = orderedVisits.find { optimizedVisit ->
                     optimizedVisit.originalIndex == visitIndex
                 }
                 val optimizedOrder = optimizedVisit?.optimizedOrder ?: return@mapIndexedNotNull null
-                mapData.copy(
-                    visitOrder = optimizedOrder,
-                    routeGeometry = routeResult.routeGeometry
-                )
+                mapData.copy(visitOrder = optimizedOrder)
             }.sortedBy { it.visitOrder }
 
             optimizedVisitMapDataList

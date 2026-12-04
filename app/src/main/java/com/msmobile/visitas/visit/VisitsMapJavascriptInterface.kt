@@ -24,9 +24,13 @@ class VisitsMapJavascriptInterface(
         Log.d("VisitsMap", "Marker clicked: $marker")
     }
 
+    // Messages from the page can quote the visits it was given (a JSON parse error echoes its
+    // input), and Sentry forwards warning-level logcat output. Only fixed text is logged at error
+    // level; the page's own wording stays at debug level, which Sentry does not collect.
     @JavascriptInterface
     fun onMapInitializationError(error: String) {
-        Log.e("VisitsMap", "Map initialization error: $error")
+        Log.e("VisitsMap", "Map initialization error")
+        Log.d("VisitsMap", "Map initialization error: $error")
         Handler(Looper.getMainLooper()).post { onMapError(error) }
     }
 
@@ -37,6 +41,7 @@ class VisitsMapJavascriptInterface(
 
     @JavascriptInterface
     fun error(message: String) {
-        Log.e("VisitsMapJS", message)
+        Log.e("VisitsMapJS", "Map script error")
+        Log.d("VisitsMapJS", message)
     }
 }

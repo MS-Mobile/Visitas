@@ -143,7 +143,6 @@ sentry {
             setOf(
                 io.sentry.android.gradle.extensions.InstrumentationFeature.DATABASE,
                 io.sentry.android.gradle.extensions.InstrumentationFeature.FILE_IO,
-                io.sentry.android.gradle.extensions.InstrumentationFeature.OKHTTP,
                 io.sentry.android.gradle.extensions.InstrumentationFeature.COMPOSE,
             )
         )
@@ -202,12 +201,7 @@ dependencies {
     implementation(platform(libs.sentry.bom))
     implementation(libs.sentry.android)
     implementation(libs.sentry.compose)
-    implementation(libs.sentry.okhttp)
     implementation(libs.sentry.sqlite)
-    implementation(libs.okhttp)
-    implementation(libs.okhttp.logging)
-    implementation(libs.retrofit)
-    implementation(libs.retrofit.moshi)
     ksp(libs.room.compiler)
     ksp(libs.moshi.kotlin.codegen)
     ksp(libs.dagger.compiler)
