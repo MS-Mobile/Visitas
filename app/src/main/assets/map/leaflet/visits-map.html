@@ -245,53 +245,31 @@
                     }
                 });
 
-                // Draw route if routeGeometry is available
-                if (sortedVisits.length > 0 && sortedVisits[0].routeGeometry) {
-                    try {
-                        log('Drawing route with geometry');
-                        const routeGeometry = sortedVisits[0].routeGeometry;
+                // Straight segments between stops: the route is ordered on the device and
+                // householder coordinates are never sent to a routing service
+                if (sortedVisits.length > 0) {
+                    log('Drawing simple route line');
+                    const routePoints = [];
 
-                        // Create route line with styling
-                        routeLayer = new L.GeoJSON(routeGeometry, {
-                            style: {
-                                color: '#2E86AB',
-                                weight: 4,
-                                opacity: 0.8,
-                                lineJoin: 'round',
-                                lineCap: 'round'
-                            }
-                        }).addTo(map);
-
-                        log('Route drawn successfully');
-                    } catch (error) {
-                        logError('Error drawing route: ' + error.message);
+                    // Start from current location if available
+                    if (currentLocation) {
+                        routePoints.push(currentLocation);
                     }
-                } else {
-                    // Fallback: draw simple line connecting visits in order
-                    if (sortedVisits.length > 0) {
-                        log('Drawing simple route line');
-                        const routePoints = [];
 
-                        // Start from current location if available
-                        if (currentLocation) {
-                            routePoints.push(currentLocation);
+                    // Add all visit locations in order
+                    sortedVisits.forEach(visit => {
+                        if (visit.householderLatitude && visit.householderLongitude) {
+                            routePoints.push([visit.householderLatitude, visit.householderLongitude]);
                         }
+                    });
 
-                        // Add all visit locations in order
-                        sortedVisits.forEach(visit => {
-                            if (visit.householderLatitude && visit.householderLongitude) {
-                                routePoints.push([visit.householderLatitude, visit.householderLongitude]);
-                            }
-                        });
-
-                        if (routePoints.length > 1) {
-                            routeLayer = new L.Polyline(routePoints, {
-                                color: '#2E86AB',
-                                weight: 3,
-                                opacity: 0.6,
-                                dashArray: '5, 10'
-                            }).addTo(map);
-                        }
+                    if (routePoints.length > 1) {
+                        routeLayer = new L.Polyline(routePoints, {
+                            color: '#2E86AB',
+                            weight: 3,
+                            opacity: 0.6,
+                            dashArray: '5, 10'
+                        }).addTo(map);
                     }
                 }
 

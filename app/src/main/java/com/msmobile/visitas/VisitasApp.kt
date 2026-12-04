@@ -35,11 +35,13 @@ class VisitasApp : Application(), AppFunctionConfiguration.Provider {
             options.environment = BuildConfig.BUILD_TYPE
             options.tracesSampleRate = if (BuildConfig.DEBUG) 1.0 else 0.2
             options.profileSessionSampleRate = if (BuildConfig.DEBUG) 1.0 else 0.1
-            options.sessionReplay.sessionSampleRate = 0.1
-            options.sessionReplay.onErrorSampleRate = 1.0
+            // Householder names, addresses, notes and the visits map are on screen most of the time.
+            // Nothing that captures the screen may be sent, so they never leave the device.
+            options.sessionReplay.sessionSampleRate = 0.0
+            options.sessionReplay.onErrorSampleRate = 0.0
+            options.isAttachScreenshot = false
+            options.isAttachViewHierarchy = false
             options.logs.isEnabled = true
-            options.isAttachScreenshot = true
-            options.isAttachViewHierarchy = true
             options.isDebug = BuildConfig.DEBUG
         }
     }

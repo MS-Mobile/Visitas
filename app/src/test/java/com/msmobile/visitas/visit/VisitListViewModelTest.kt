@@ -4,8 +4,7 @@ import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import com.msmobile.visitas.preference.Preference
 import com.msmobile.visitas.preference.PreferenceRepository
-import com.msmobile.visitas.routing.OsrmRoutingProvider
-import com.msmobile.visitas.routing.RouteOptimizationResult
+import com.msmobile.visitas.routing.RouteOptimizer
 import com.msmobile.visitas.util.AddressProvider
 import com.msmobile.visitas.util.SyncVisitCalendarEventUseCase
 import com.msmobile.visitas.util.DateTimeProvider
@@ -748,30 +747,30 @@ class VisitListViewModelTest {
     @Test
     fun `route is not calculated while the visits map is hidden`() {
         // Arrange
-        val osrmRef = MockReferenceHolder<OsrmRoutingProvider>()
+        val routeOptimizerRef = MockReferenceHolder<RouteOptimizer>()
         val viewModel = createViewModel(
             hasLocationPermission = true,
             userLocation = USER_LOCATION,
             distanceResults = USER_LOCATION_DISTANCES,
-            osrmRoutingProviderRef = osrmRef
+            routeOptimizerRef = routeOptimizerRef
         )
 
         // Act
         viewModel.onEvent(VisitListViewModel.UiEvent.ViewCreated)
 
         // Assert
-        verifyBlocking(requireNotNull(osrmRef.value), never()) { optimizeVisitRoute(any(), any()) }
+        verifyBlocking(requireNotNull(routeOptimizerRef.value), never()) { optimizeVisitRoute(any(), any()) }
     }
 
     @Test
     fun `opening the visits map calculates the route`() {
         // Arrange
-        val osrmRef = MockReferenceHolder<OsrmRoutingProvider>()
+        val routeOptimizerRef = MockReferenceHolder<RouteOptimizer>()
         val viewModel = createViewModel(
             hasLocationPermission = true,
             userLocation = USER_LOCATION,
             distanceResults = USER_LOCATION_DISTANCES,
-            osrmRoutingProviderRef = osrmRef
+            routeOptimizerRef = routeOptimizerRef
         )
         viewModel.onEvent(VisitListViewModel.UiEvent.ViewCreated)
 
@@ -779,7 +778,7 @@ class VisitListViewModelTest {
         viewModel.onEvent(VisitListViewModel.UiEvent.VisitMapSheetClicked)
 
         // Assert
-        verifyBlocking(requireNotNull(osrmRef.value)) { optimizeVisitRoute(any(), any()) }
+        verifyBlocking(requireNotNull(routeOptimizerRef.value)) { optimizeVisitRoute(any(), any()) }
         assertTrue(viewModel.uiState.value.visitMapState is VisitMapState.Visits)
     }
 
@@ -813,12 +812,12 @@ class VisitListViewModelTest {
     @Test
     fun `reopening the visits map after a cancelled calculation calculates the route again`() {
         // Arrange
-        val osrmRef = MockReferenceHolder<OsrmRoutingProvider>()
+        val routeOptimizerRef = MockReferenceHolder<RouteOptimizer>()
         val viewModel = createViewModel(
             hasLocationPermission = true,
             userLocation = USER_LOCATION,
             distanceResults = USER_LOCATION_DISTANCES,
-            osrmRoutingProviderRef = osrmRef,
+            routeOptimizerRef = routeOptimizerRef,
             routeOptimization = { awaitCancellation() }
         )
         viewModel.onEvent(VisitListViewModel.UiEvent.ViewCreated)
@@ -830,31 +829,31 @@ class VisitListViewModelTest {
         mainDispatcherRule.dispatcher.scheduler.advanceUntilIdle()
 
         // Assert
-        verifyBlocking(requireNotNull(osrmRef.value), times(2)) { optimizeVisitRoute(any(), any()) }
+        verifyBlocking(requireNotNull(routeOptimizerRef.value), times(2)) { optimizeVisitRoute(any(), any()) }
     }
 
     @Test
     fun `opening the visits map waits for the user's location before calculating the route`() {
         // Arrange
-        val osrmRef = MockReferenceHolder<OsrmRoutingProvider>()
+        val routeOptimizerRef = MockReferenceHolder<RouteOptimizer>()
         val locationFlowRef = MockReferenceHolder<MutableStateFlow<UserLocationProvider.UserLocation>>()
         val viewModel = createViewModel(
             hasLocationPermission = true,
             distanceResults = USER_LOCATION_DISTANCES,
             locationFlowRef = locationFlowRef,
-            osrmRoutingProviderRef = osrmRef
+            routeOptimizerRef = routeOptimizerRef
         )
         viewModel.onEvent(VisitListViewModel.UiEvent.ViewCreated)
         viewModel.onEvent(VisitListViewModel.UiEvent.VisitMapSheetClicked)
-        val osrmRoutingProvider = requireNotNull(osrmRef.value)
-        verifyBlocking(osrmRoutingProvider, never()) { optimizeVisitRoute(any(), any()) }
+        val routeOptimizer = requireNotNull(routeOptimizerRef.value)
+        verifyBlocking(routeOptimizer, never()) { optimizeVisitRoute(any(), any()) }
         assertTrue(viewModel.uiState.value.visitMapState is VisitMapState.Loading)
 
         // Act
         requireNotNull(locationFlowRef.value).value = USER_LOCATION
 
         // Assert
-        verifyBlocking(osrmRoutingProvider) {
+        verifyBlocking(routeOptimizer) {
             optimizeVisitRoute(eq(USER_LOCATION.latitude to USER_LOCATION.longitude), any())
         }
         assertTrue(viewModel.uiState.value.visitMapState is VisitMapState.Visits)
@@ -986,10 +985,8 @@ class VisitListViewModelTest {
         visits: List<VisitHouseholder> = createVisitHouseholderList(),
         savedStateHandle: SavedStateHandle = SavedStateHandle(),
         userLocation: UserLocationProvider.UserLocation = UserLocationProvider.UserLocation.NotAvailable,
-        osrmRoutingProviderRef: MockReferenceHolder<OsrmRoutingProvider>? = null,
-        routeOptimization: suspend () -> RouteOptimizationResult = {
-            RouteOptimizationResult(orderedVisits = emptyList(), routeGeometry = null)
-        }
+        routeOptimizerRef: MockReferenceHolder<RouteOptimizer>? = null,
+        routeOptimization: suspend () -> List<RouteOptimizer.OptimizedVisit> = { emptyList() }
     ): VisitListViewModel {
         val dispatchers = DispatcherProvider(
             io = mainDispatcherRule.dispatcher
@@ -1053,10 +1050,10 @@ class VisitListViewModelTest {
                 } doReturn result
             }
         }
-        val osrmRoutingProvider = mock<OsrmRoutingProvider> {
+        val routeOptimizer = mock<RouteOptimizer> {
             onBlocking { optimizeVisitRoute(any(), any()) } doSuspendableAnswer { routeOptimization() }
         }
-        osrmRoutingProviderRef?.value = osrmRoutingProvider
+        routeOptimizerRef?.value = routeOptimizer
         val syncVisitCalendarEvent = mock<SyncVisitCalendarEventUseCase>()
         val dateTimeProvider = mock<DateTimeProvider> {
             on { nowLocalDateTime() } doReturn LocalDateTime.now()
@@ -1075,7 +1072,7 @@ class VisitListViewModelTest {
             addressProvider = actualAddressProvider,
             userLocationProvider = userLocationProvider,
             permissionChecker = permissionChecker,
-            osrmRoutingProvider = osrmRoutingProvider,
+            routeOptimizer = routeOptimizer,
             syncVisitCalendarEvent = syncVisitCalendarEvent,
             dateTimeProvider = dateTimeProvider,
             savedStateHandle = savedStateHandle

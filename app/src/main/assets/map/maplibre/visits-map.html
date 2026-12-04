@@ -281,10 +281,9 @@
                     bounds.extend([householderLongitude, householderLatitude]);
                 });
 
-                if (sortedVisits.length > 0 && sortedVisits[0].routeGeometry) {
-                    log('Drawing route with geometry');
-                    map.getSource('route').setData(sortedVisits[0].routeGeometry);
-                } else if (sortedVisits.length > 0) {
+                // Straight segments between stops: the route is ordered on the device and
+                // householder coordinates are never sent to a routing service
+                if (sortedVisits.length > 0) {
                     log('Drawing simple route line');
                     const routePoints = [[longitude, latitude]];
                     sortedVisits.forEach(visit => {

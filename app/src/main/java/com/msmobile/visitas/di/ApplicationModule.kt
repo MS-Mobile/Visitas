@@ -7,7 +7,6 @@ import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationServices
 import com.google.android.play.core.appupdate.AppUpdateManager
 import com.google.android.play.core.appupdate.AppUpdateManagerFactory
-import com.msmobile.visitas.BuildConfig
 import com.msmobile.visitas.VisitasDatabase
 import com.msmobile.visitas.conversation.ConversationDao
 import com.msmobile.visitas.conversation.ConversationRepository
@@ -272,46 +271,6 @@ class ApplicationModule {
             localeProvider = localeProvider,
             dateTimeProvider = dateTimeProvider
         )
-    }
-
-    @Provides
-    @Singleton
-    fun provideOkHttpClient(): okhttp3.OkHttpClient {
-        return okhttp3.OkHttpClient.Builder()
-            .apply {
-                if (BuildConfig.DEBUG) {
-                    addInterceptor(okhttp3.logging.HttpLoggingInterceptor().apply {
-                        level = okhttp3.logging.HttpLoggingInterceptor.Level.BODY
-                    })
-                }
-            }
-            .build()
-    }
-
-    @Provides
-    @Singleton
-    fun provideRetrofit(okHttpClient: okhttp3.OkHttpClient, moshi: Moshi): retrofit2.Retrofit {
-        return retrofit2.Retrofit.Builder()
-            .baseUrl("https://router.project-osrm.org/")
-            .client(okHttpClient)
-            .addConverterFactory(retrofit2.converter.moshi.MoshiConverterFactory.create(moshi))
-            .build()
-    }
-
-    @Provides
-    @Singleton
-    fun provideOsrmService(retrofit: retrofit2.Retrofit): com.msmobile.visitas.routing.OsrmService {
-        return retrofit.create(com.msmobile.visitas.routing.OsrmService::class.java)
-    }
-
-    @Provides
-    @Singleton
-    fun provideOsrmRoutingProvider(
-        osrmService: com.msmobile.visitas.routing.OsrmService,
-        dispatcherProvider: DispatcherProvider,
-        logger: Logger
-    ): com.msmobile.visitas.routing.OsrmRoutingProvider {
-        return com.msmobile.visitas.routing.OsrmRoutingProvider(osrmService, dispatcherProvider, logger)
     }
 
     @Singleton

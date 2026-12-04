@@ -28,10 +28,8 @@ mockito = "5.24.0"
 mockito-kotlin = "6.4.0"
 moshi = "1.15.2"
 navigation3 = "1.0.0"
-okhttp = "5.5.1"
 play-app-update = "2.1.0"
 play-services = "21.4.0"
-retrofit = "3.0.0"
 room = "2.8.5"
 screenshot-validation-api = "0.0.1-alpha17"
 security-crypto = "1.1.0"
@@ -76,13 +74,9 @@ mockito-kotlin = { group = "org.mockito.kotlin", name = "mockito-kotlin", versio
 moshi = { group = "com.squareup.moshi", name = "moshi", version.ref = "moshi" }
 moshi-kotlin = { group = "com.squareup.moshi", name = "moshi-kotlin", version.ref = "moshi" }
 moshi-kotlin-codegen = { group = "com.squareup.moshi", name = "moshi-kotlin-codegen", version.ref = "moshi" }
-okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
-okhttp-logging = { group = "com.squareup.okhttp3", name = "logging-interceptor", version.ref = "okhttp" }
 play-appupdate = { group = "com.google.android.play", name = "app-update", version.ref = "play-app-update" }
 play-appupdate-ktx = { group = "com.google.android.play", name = "app-update-ktx", version.ref = "play-app-update" }
 play-services-location = { group = "com.google.android.gms", name = "play-services-location", version.ref = "play-services" }
-retrofit = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = "retrofit" }
-retrofit-moshi = { group = "com.squareup.retrofit2", name = "converter-moshi", version.ref = "retrofit" }
 room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
 room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
 room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
@@ -90,7 +84,6 @@ screenshot-validation-api = { group = "com.android.tools.screenshot", name = "sc
 sentry-android = { group = "io.sentry", name = "sentry-android" }
 sentry-bom = { group = "io.sentry", name = "sentry-bom", version.ref = "sentry" }
 sentry-compose = { group = "io.sentry", name = "sentry-compose-android" }
-sentry-okhttp = { group = "io.sentry", name = "sentry-okhttp" }
 sentry-sqlite = { group = "io.sentry", name = "sentry-android-sqlite" }
 ui = { group = "androidx.compose.ui", name = "ui", version.ref = "compose" }
 ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics", version.ref = "compose" }
