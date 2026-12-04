@@ -4,7 +4,7 @@
 
 **Goal:** Add a Privacy area to Visitas — switches for crash reporting, address lookup and the online map, Delete all data, an in-app privacy policy, and a one-time first-launch notice.
 
-**Architecture:** Four new columns on the Room `Preference` row (migration 19→20) hold the choices. `privacy/PrivacyPreferences` is the only reader/writer and exposes them as a `Flow`; every feature that sends data off the device checks it. Sentry is started and stopped by `privacy/CrashReporting` following that flow. New UI lives in `privacy/` (policy screen, notice sheet) and in the existing Settings screen.
+**Architecture:** Four new columns on the Room `Preference` row (migration 19→20) hold the choices. `privacy/PrivacyPreferences` is the only reader/writer and exposes them as a `Flow`; every feature that sends data off the device checks it. Sentry is started and stopped by `privacy/CrashReportingManager` following that flow. New UI lives in `privacy/` (policy screen, notice sheet) and in the existing Settings screen.
 
 **Tech Stack:** Kotlin, Jetpack Compose (Material 3), Room, Hilt, Navigation 3, Sentry Android, JUnit4 + mockito-kotlin, Compose Preview screenshot tests.
 
@@ -32,12 +32,12 @@
 | `app/schemas/com.msmobile.visitas.VisitasDatabase/20.json` | generated | Room schema export |
 | `app/src/main/java/com/msmobile/visitas/privacy/PrivacyPreferences.kt` | create | read/write privacy choices |
 | `app/src/main/java/com/msmobile/visitas/privacy/SentryController.kt` | create | start/stop Sentry (Android impl) |
-| `app/src/main/java/com/msmobile/visitas/privacy/CrashReporting.kt` | create | follow the switch, start/stop Sentry |
+| `app/src/main/java/com/msmobile/visitas/privacy/CrashReportingManager.kt` | create | follow the switch, start/stop Sentry |
 | `app/src/main/java/com/msmobile/visitas/privacy/DataErasureDao.kt` | create | counts + transactional delete |
 | `app/src/main/java/com/msmobile/visitas/privacy/DeleteAllDataUseCase.kt` | create | calendar events + DB wipe |
 | `app/src/main/java/com/msmobile/visitas/privacy/PrivacyPolicyScreen.kt` | create | policy screen + preview |
 | `app/src/main/java/com/msmobile/visitas/privacy/PrivacyNoticeSheet.kt` | create | first-launch bottom sheet + preview |
-| `app/src/main/java/com/msmobile/visitas/VisitasApp.kt` | modify | use `CrashReporting` |
+| `app/src/main/java/com/msmobile/visitas/VisitasApp.kt` | modify | use `CrashReportingManager` |
 | `app/src/main/java/com/msmobile/visitas/di/ApplicationModule.kt` | modify | provide `SentryController`, `DataErasureDao` |
 | `app/src/main/java/com/msmobile/visitas/util/AddressProvider.kt` | modify | `getCurrentLatLong()` |
 | `app/src/main/java/com/msmobile/visitas/visit/VisitDetailViewModel.kt` / `VisitDetailScreen.kt` | modify | address lookup off |
@@ -574,10 +574,10 @@ git commit -m "Add privacy strings in English, Portuguese and Spanish"
 
 **Files:**
 - Create: `app/src/main/java/com/msmobile/visitas/privacy/SentryController.kt`
-- Create: `app/src/main/java/com/msmobile/visitas/privacy/CrashReporting.kt`
+- Create: `app/src/main/java/com/msmobile/visitas/privacy/CrashReportingManager.kt`
 - Modify: `app/src/main/java/com/msmobile/visitas/VisitasApp.kt`
 - Modify: `app/src/main/java/com/msmobile/visitas/di/ApplicationModule.kt`
-- Test: `app/src/test/java/com/msmobile/visitas/privacy/CrashReportingTest.kt`
+- Test: `app/src/test/java/com/msmobile/visitas/privacy/CrashReportingManagerTest.kt`
 
 - [ ] **Step 1: Write the failing test**
 
@@ -596,14 +596,14 @@ import org.junit.Test
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 
-class CrashReportingTest {
+class CrashReportingManagerTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
     @Test
     fun `starts Sentry when crash reporting is on`() = runTest {
         val controller = RecordingSentryController()
-        createCrashReporting(MutableStateFlow(settings(crashReporting = true)), controller, backgroundScope)
+        createCrashReporting(MutableStateFlow(settings(crashReportingManager = true)), controller, backgroundScope)
             .start()
         runCurrent()
 
@@ -613,14 +613,14 @@ class CrashReportingTest {
     @Test
     fun `stops Sentry when the switch is turned off and starts it again when turned on`() = runTest {
         val controller = RecordingSentryController()
-        val flow = MutableStateFlow(settings(crashReporting = true))
+        val flow = MutableStateFlow(settings(crashReportingManager = true))
         createCrashReporting(flow, controller, backgroundScope).start()
         runCurrent()
 
         // StateFlow conflates: let the collector see each value before setting the next.
-        flow.value = settings(crashReporting = false)
+        flow.value = settings(crashReportingManager = false)
         runCurrent()
-        flow.value = settings(crashReporting = true)
+        flow.value = settings(crashReportingManager = true)
         runCurrent()
 
         assertEquals(listOf("start", "stop", "start"), controller.calls)
@@ -629,11 +629,11 @@ class CrashReportingTest {
     @Test
     fun `ignores changes to other privacy settings`() = runTest {
         val controller = RecordingSentryController()
-        val flow = MutableStateFlow(settings(crashReporting = true))
+        val flow = MutableStateFlow(settings(crashReportingManager = true))
         createCrashReporting(flow, controller, backgroundScope).start()
         runCurrent()
 
-        flow.value = settings(crashReporting = true).copy(onlineMapEnabled = false)
+        flow.value = settings(crashReportingManager = true).copy(onlineMapEnabled = false)
         runCurrent()
 
         assertEquals(listOf("start"), controller.calls)
@@ -643,16 +643,16 @@ class CrashReportingTest {
         settings: MutableStateFlow<PrivacySettings>,
         controller: SentryController,
         scope: CoroutineScope
-    ): CrashReporting {
+    ): CrashReportingManager {
         val privacyPreferences = mock<PrivacyPreferences> {
             on { this.settings } doReturn settings
         }
         val dispatchers = DispatcherProvider(io = mainDispatcherRule.dispatcher, main = mainDispatcherRule.dispatcher)
-        return CrashReporting(privacyPreferences, controller, dispatchers, scope)
+        return CrashReportingManager(privacyPreferences, controller, dispatchers, scope)
     }
 
-    private fun settings(crashReporting: Boolean) = PrivacySettings(
-        crashReportingEnabled = crashReporting,
+    private fun settings(crashReportingManager: Boolean) = PrivacySettings(
+        crashReportingEnabled = crashReportingManager,
         addressLookupEnabled = true,
         onlineMapEnabled = true,
         hasSeenPrivacyNotice = true
@@ -670,8 +670,8 @@ class CrashReportingTest {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `./gradlew testDebugUnitTest --tests "com.msmobile.visitas.privacy.CrashReportingTest"`
-Expected: compilation FAIL — `SentryController`, `CrashReporting` unresolved.
+Run: `./gradlew testDebugUnitTest --tests "com.msmobile.visitas.privacy.CrashReportingManagerTest"`
+Expected: compilation FAIL — `SentryController`, `CrashReportingManager` unresolved.
 
 - [ ] **Step 3: Create `SentryController.kt`**
 
@@ -685,7 +685,7 @@ import com.msmobile.visitas.BuildConfig
 import io.sentry.Sentry
 import io.sentry.android.core.SentryAndroid
 
-/** Starts and stops the Sentry SDK. An interface so [CrashReporting] can be tested without it. */
+/** Starts and stops the Sentry SDK. An interface so [CrashReportingManager] can be tested without it. */
 interface SentryController {
     fun start()
     fun stop()
@@ -718,7 +718,7 @@ class AndroidSentryController(private val context: Context) : SentryController {
 }
 ```
 
-- [ ] **Step 4: Create `CrashReporting.kt`**
+- [ ] **Step 4: Create `CrashReportingManager.kt`**
 
 ```kotlin
 package com.msmobile.visitas.privacy
@@ -740,7 +740,7 @@ import javax.inject.Singleton
  * preference is first read, so a crash in that first moment of startup is not reported.
  */
 @Singleton
-class CrashReporting @Inject constructor(
+class CrashReportingManager @Inject constructor(
     private val privacyPreferences: PrivacyPreferences,
     private val sentryController: SentryController,
     private val dispatchers: DispatcherProvider,
@@ -786,7 +786,7 @@ class VisitasApp : Application(), AppFunctionConfiguration.Provider {
 
     @Inject lateinit var householderLocalityBackfill: HouseholderLocalityBackfill
 
-    @Inject lateinit var crashReporting: CrashReporting
+    @Inject lateinit var crashReportingManager: CrashReportingManager
 
     override val appFunctionConfiguration: AppFunctionConfiguration
         get() = AppFunctionConfiguration.Builder()
@@ -795,23 +795,23 @@ class VisitasApp : Application(), AppFunctionConfiguration.Provider {
 
     override fun onCreate() {
         super.onCreate()
-        crashReporting.start()
+        crashReportingManager.start()
         householderLocalityBackfill.start()
     }
 }
 ```
 
-Imports: remove `io.sentry.android.core.SentryAndroid`; add `com.msmobile.visitas.privacy.CrashReporting`.
+Imports: remove `io.sentry.android.core.SentryAndroid`; add `com.msmobile.visitas.privacy.CrashReportingManager`.
 
 - [ ] **Step 7: Run tests and build**
 
-Run: `./gradlew testDebugUnitTest --tests "com.msmobile.visitas.privacy.CrashReportingTest" assembleDebug`
+Run: `./gradlew testDebugUnitTest --tests "com.msmobile.visitas.privacy.CrashReportingManagerTest" assembleDebug`
 Expected: PASS (3 tests), BUILD SUCCESSFUL.
 
 - [ ] **Step 8: Commit**
 
 ```bash
-git add app/src/main/java/com/msmobile/visitas/privacy/SentryController.kt app/src/main/java/com/msmobile/visitas/privacy/CrashReporting.kt app/src/main/java/com/msmobile/visitas/VisitasApp.kt app/src/main/java/com/msmobile/visitas/di/ApplicationModule.kt app/src/test/java/com/msmobile/visitas/privacy/CrashReportingTest.kt
+git add app/src/main/java/com/msmobile/visitas/privacy/SentryController.kt app/src/main/java/com/msmobile/visitas/privacy/CrashReportingManager.kt app/src/main/java/com/msmobile/visitas/VisitasApp.kt app/src/main/java/com/msmobile/visitas/di/ApplicationModule.kt app/src/test/java/com/msmobile/visitas/privacy/CrashReportingManagerTest.kt
 git commit -m "Start Sentry only while crash reporting is allowed"
 ```
 

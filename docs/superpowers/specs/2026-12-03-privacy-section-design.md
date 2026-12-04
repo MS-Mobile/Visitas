@@ -152,7 +152,7 @@ Parts, in order:
 
 ## Code layout
 
-New package `privacy/`: `PrivacyPreferences`, `CrashReporting` (wraps `SentryAndroid.init` /
+New package `privacy/`: `PrivacyPreferences`, `CrashReportingManager` (wraps `SentryAndroid.init` /
 `Sentry.close` so `VisitasApp`'s gating is testable), `DeleteAllDataUseCase`,
 `PrivacyPolicyScreen`, `PrivacyNoticeSheet`. AGENTS.md's package list gets a `privacy/` line.
 
@@ -171,7 +171,7 @@ Unit tests (project conventions: `MainDispatcherRule`, mocks only inside factori
 - `HouseholderLocalityBackfill` — skips and does not mark itself done while lookup is off.
 - `MainActivityViewModel` — notice hidden while the preference is loading, shown when unseen;
   any dismissal marks it seen.
-- Sentry gating — a small `CrashReporting` wrapper around `SentryAndroid.init` / `Sentry.close`
+- Sentry gating — a small `CrashReportingManager` wrapper around `SentryAndroid.init` / `Sentry.close`
   so the start/stop logic is unit-testable.
 
 Screenshot tests: new variants appended at the end of the relevant providers for the Privacy
