@@ -27,6 +27,7 @@ import junit.framework.TestCase.assertFalse
 import junit.framework.TestCase.assertNull
 import junit.framework.TestCase.assertTrue
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Rule
 import org.junit.Test
@@ -227,7 +228,7 @@ class SettingsDetailViewModelTest {
             backupHandler = mock(),
             dispatchers = DispatcherProvider(io = testDispatcher),
             appVersionProvider = AppVersionProvider,
-            privacyPreferences = mock(),
+            privacyPreferences = mock { on { settings } doReturn MutableStateFlow(PRIVACY_ALL_ON) },
             deleteAllData = mock()
         )
 
@@ -451,6 +452,47 @@ class SettingsDetailViewModelTest {
     }
 
     @Test
+    fun `privacy switches show the stored values without waiting for ViewCreated`() {
+        // Arrange & Act
+        val viewModel = createViewModel(
+            savedPrivacySettings = PrivacySettings(
+                crashReportingEnabled = false,
+                addressLookupEnabled = false,
+                onlineMapEnabled = true,
+                hasSeenPrivacyNotice = true
+            )
+        )
+
+        // Assert
+        val state = viewModel.uiState.value
+        assertFalse(state.crashReportingEnabled)
+        assertFalse(state.addressLookupEnabled)
+        assertTrue(state.onlineMapEnabled)
+    }
+
+    @Test
+    fun `privacy switches follow a change to the stored values such as a restore`() {
+        // Arrange
+        val privacySettingsRef = MockReferenceHolder<MutableStateFlow<PrivacySettings>>()
+        val viewModel = createViewModel(privacySettingsRef = privacySettingsRef)
+        viewModel.onEvent(SettingsDetailViewModel.UiEvent.ViewCreated)
+
+        // Act
+        requireNotNull(privacySettingsRef.value).value = PrivacySettings(
+            crashReportingEnabled = false,
+            addressLookupEnabled = false,
+            onlineMapEnabled = false,
+            hasSeenPrivacyNotice = true
+        )
+
+        // Assert
+        val state = viewModel.uiState.value
+        assertFalse(state.crashReportingEnabled)
+        assertFalse(state.addressLookupEnabled)
+        assertFalse(state.onlineMapEnabled)
+    }
+
+    @Test
     fun `CrashReportingToggled saves the choice and updates the state`() {
         // Arrange
         val privacyRef = MockReferenceHolder<PrivacyPreferences>()
@@ -586,13 +628,9 @@ class SettingsDetailViewModelTest {
         hasCalendarPermission: Boolean = true,
         savedPreferenceRef: MockReferenceHolder<Preference>? = null,
         calendarEventManagerRef: MockReferenceHolder<CalendarEventManager>? = null,
-        savedPrivacySettings: PrivacySettings = PrivacySettings(
-            crashReportingEnabled = true,
-            addressLookupEnabled = true,
-            onlineMapEnabled = true,
-            hasSeenPrivacyNotice = true
-        ),
+        savedPrivacySettings: PrivacySettings = PRIVACY_ALL_ON,
         privacyPreferencesRef: MockReferenceHolder<PrivacyPreferences>? = null,
+        privacySettingsRef: MockReferenceHolder<MutableStateFlow<PrivacySettings>>? = null,
         dataCounts: DataCounts = DataCounts(0, 0, 0),
         deleteResult: Result<Unit> = Result.success(Unit)
     ): SettingsDetailViewModel {
@@ -619,8 +657,10 @@ class SettingsDetailViewModelTest {
             on { getAvailableCalendars() } doReturn availableCalendars
         }
         calendarEventManagerRef?.value = calendarEventManager
+        val privacySettings = MutableStateFlow(savedPrivacySettings)
+        privacySettingsRef?.value = privacySettings
         val privacyPreferences = mock<PrivacyPreferences> {
-            onBlocking { get() } doReturn savedPrivacySettings
+            on { settings } doReturn privacySettings
         }
         privacyPreferencesRef?.value = privacyPreferences
         val deleteAllData = mock<DeleteAllDataUseCase> {
@@ -641,6 +681,13 @@ class SettingsDetailViewModelTest {
     private companion object {
         const val FORTY_FIVE_MINUTES_MILLIS = 2_700_000L
         const val NINETY_MINUTES_MILLIS = 5_400_000L
+
+        val PRIVACY_ALL_ON = PrivacySettings(
+            crashReportingEnabled = true,
+            addressLookupEnabled = true,
+            onlineMapEnabled = true,
+            hasSeenPrivacyNotice = true
+        )
 
         val PERSONAL_CALENDAR = CalendarInfo(
             id = 1L,

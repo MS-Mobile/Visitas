@@ -24,6 +24,9 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -47,6 +50,19 @@ class SettingsDetailViewModel @Inject constructor(
         _uiState.update { state ->
             state.copy(versionName = "${appVersionProvider.getVersionName()}+${appVersionProvider.getVersionCode()}")
         }
+        // Followed rather than read once, so the switches show a restored backup's choices.
+        privacyPreferences.settings
+            .onEach { privacy ->
+                _uiState.update {
+                    it.copy(
+                        crashReportingEnabled = privacy.crashReportingEnabled,
+                        addressLookupEnabled = privacy.addressLookupEnabled,
+                        onlineMapEnabled = privacy.onlineMapEnabled
+                    )
+                }
+            }
+            .flowOn(dispatchers.io)
+            .launchIn(viewModelScope)
     }
 
     fun onEvent(event: UiEvent) {
@@ -85,17 +101,13 @@ class SettingsDetailViewModel @Inject constructor(
     private fun viewCreated() {
         viewModelScope.launch(dispatchers.io) {
             val preference = preferenceRepository.get()
-            val privacy = privacyPreferences.get()
             _uiState.update {
                 it.copy(
                     selectedMapEngine = preference.visitMapEngineOption,
                     addVisitsToCalendar = preference.addVisitsToCalendar,
                     preferredCalendar = preference.preferredCalendar,
                     returnVisitDurationMillis = preference.returnVisitDurationMillis,
-                    bibleStudyDurationMillis = preference.bibleStudyDurationMillis,
-                    crashReportingEnabled = privacy.crashReportingEnabled,
-                    addressLookupEnabled = privacy.addressLookupEnabled,
-                    onlineMapEnabled = privacy.onlineMapEnabled
+                    bibleStudyDurationMillis = preference.bibleStudyDurationMillis
                 )
             }
             loadAvailableCalendars()
