@@ -564,6 +564,36 @@ class SettingsDetailViewModelTest {
         assertEquals(SettingsDetailViewModel.DeleteAllDataState.Hidden, viewModel.uiState.value.deleteAllDataState)
     }
 
+    @Test
+    fun `DeleteAllDataResultAcknowledged clears the Deleted result`() {
+        // Arrange
+        val viewModel = createViewModel()
+        viewModel.onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataClicked)
+        viewModel.onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataConfirmed)
+
+        // Act
+        viewModel.onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataResultAcknowledged)
+
+        // Assert
+        assertEquals(SettingsDetailViewModel.DeleteAllDataState.Hidden, viewModel.uiState.value.deleteAllDataState)
+    }
+
+    @Test
+    fun `DeleteAllDataResultAcknowledged leaves an open confirmation in place`() {
+        // Arrange
+        val viewModel = createViewModel(dataCounts = DataCounts(visits = 4, householders = 3, conversations = 2))
+        viewModel.onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataClicked)
+
+        // Act
+        viewModel.onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataResultAcknowledged)
+
+        // Assert
+        assertEquals(
+            SettingsDetailViewModel.DeleteAllDataState.Confirming(DataCounts(4, 3, 2)),
+            viewModel.uiState.value.deleteAllDataState
+        )
+    }
+
     private fun createViewModel(
         savedMapEngine: VisitMapEngineOption = VisitMapEngineOption.MapLibre,
         savedAddVisitsToCalendar: Boolean = false,

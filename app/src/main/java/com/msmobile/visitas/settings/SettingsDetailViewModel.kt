@@ -21,10 +21,12 @@ import com.msmobile.visitas.util.identity
 import com.msmobile.visitas.util.resolvePreferred
 import com.msmobile.visitas.visit.VisitMapEngineOption
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @HiltViewModel
@@ -56,8 +58,8 @@ class SettingsDetailViewModel @Inject constructor(
             is UiEvent.OnlineMapToggled -> onlineMapToggled(event.enabled)
             is UiEvent.DeleteAllDataClicked -> deleteAllDataClicked()
             is UiEvent.DeleteAllDataConfirmed -> deleteAllDataConfirmed()
-            is UiEvent.DeleteAllDataDismissed,
-            is UiEvent.DeleteAllDataResultAcknowledged -> deleteAllDataStateCleared()
+            is UiEvent.DeleteAllDataDismissed -> deleteAllDataStateCleared()
+            is UiEvent.DeleteAllDataResultAcknowledged -> deleteAllDataResultAcknowledged()
             is UiEvent.AddVisitsToCalendarToggled -> addVisitsToCalendarToggled(event.enabled)
             is UiEvent.CalendarSelected -> calendarSelected(event.calendar)
             is UiEvent.ReturnVisitDurationSelected -> returnVisitDurationSelected(event.durationMillis)
@@ -185,7 +187,9 @@ class SettingsDetailViewModel @Inject constructor(
     private fun deleteAllDataConfirmed() {
         _uiState.update { it.copy(deleteAllDataState = DeleteAllDataState.Deleting) }
         viewModelScope.launch(dispatchers.io) {
-            val result = deleteAllData()
+            // Leaving Settings mid-delete must not cancel it halfway: calendar events would be gone
+            // while the rows they belong to stay.
+            val result = withContext(NonCancellable) { deleteAllData() }
             _uiState.update {
                 it.copy(
                     deleteAllDataState = if (result.isSuccess) {
@@ -200,6 +204,21 @@ class SettingsDetailViewModel @Inject constructor(
 
     private fun deleteAllDataStateCleared() {
         _uiState.update { it.copy(deleteAllDataState = DeleteAllDataState.Hidden) }
+    }
+
+    // Only a shown result is acknowledged: a late acknowledgement must not close a confirmation
+    // (or hide a deletion in progress) that was opened after the result snackbar.
+    private fun deleteAllDataResultAcknowledged() {
+        _uiState.update {
+            when (it.deleteAllDataState) {
+                DeleteAllDataState.Deleted,
+                DeleteAllDataState.Failed -> it.copy(deleteAllDataState = DeleteAllDataState.Hidden)
+
+                is DeleteAllDataState.Confirming,
+                DeleteAllDataState.Deleting,
+                DeleteAllDataState.Hidden -> it
+            }
+        }
     }
 
     /**
