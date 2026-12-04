@@ -4,6 +4,7 @@ import android.content.Context
 import android.icu.text.SimpleDateFormat
 import android.net.Uri
 import androidx.core.content.FileProvider
+import androidx.room.withTransaction
 import com.msmobile.visitas.VisitasDatabase
 import com.msmobile.visitas.preference.restoredPreferences
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -111,7 +112,6 @@ class BackupHandler @Inject constructor(
                         // Force database initialization and migrations to complete
                         backupDb.openHelper.writableDatabase
 
-                        // Restore data atomically
                         database.restoreDataFrom(backupDb)
 
                         Result.success(Unit)
@@ -147,7 +147,12 @@ class BackupHandler @Inject constructor(
         }
     }
 
-    private suspend fun VisitasDatabase.restoreDataFrom(backupDatabase: VisitasDatabase) {
+    /**
+     * Replaces this database's contents with the backup's in one transaction: a restore that fails
+     * partway (an unreadable row, a constraint) leaves the current data exactly as it was. Inside a
+     * transaction clearAllTables skips its own checkpoint and VACUUM.
+     */
+    private suspend fun VisitasDatabase.restoreDataFrom(backupDatabase: VisitasDatabase) = withTransaction {
         // Read before clearing: privacy choices made on this device survive a backup that never
         // made them (see restoredPreferences).
         val currentPreference = this.preferenceDao().getPreference()
@@ -155,8 +160,7 @@ class BackupHandler @Inject constructor(
         // Clear all existing data
         this.clearAllTables()
 
-        // Copy preferences first (nothing references them) so the empty table that reads as
-        // "never chosen" is visible for as short a time as possible. The chosen calendar rides
+        // Copy preferences first (nothing references them). The chosen calendar rides
         // along safely because it is stored as an account identity, not a row id: on a device
         // signed into the same account it resolves to the same calendar, and anywhere else it
         // simply does not match and the app picks automatically.

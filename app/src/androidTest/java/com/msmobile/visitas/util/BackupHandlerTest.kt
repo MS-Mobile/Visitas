@@ -45,6 +45,9 @@ class BackupHandlerTest {
     @Inject
     lateinit var backupHandler: BackupHandler
 
+    @Inject
+    lateinit var encryptionHandler: EncryptionHandler
+
     @Before
     fun setUp() {
         hiltRule.inject()
@@ -422,6 +425,57 @@ class BackupHandlerTest {
 
         // Clean up
         backupFile.delete()
+    }
+
+    @Test
+    fun restoreBackup_failingHalfway_shouldLeaveTheCurrentDataUntouched() = runTest {
+        // Arrange
+        initDatabase()
+        val householder = com.msmobile.visitas.householder.Householder(
+            id = UUID.randomUUID(),
+            name = "Kept householder",
+            address = "1 Kept Street",
+            notes = null,
+            addressLatitude = null,
+            addressLongitude = null
+        )
+        val visit = com.msmobile.visitas.visit.Visit(
+            id = UUID.randomUUID(),
+            subject = "Kept visit",
+            date = java.time.LocalDateTime.of(2026, 12, 4, 10, 0),
+            isDone = false,
+            householderId = householder.id,
+            orderIndex = 0,
+            visitType = com.msmobile.visitas.visit.VisitType.RETURN_VISIT,
+            nextConversationId = null
+        )
+        database.householderDao().save(householder)
+        database.visitDao().save(visit)
+        // A backup whose visits cannot be read: the restore fails after it has already cleared
+        // the tables and copied the householders, preferences and conversations.
+        val plainCopy = File(context.cacheDir, "broken_backup.db")
+        plainCopy.delete()
+        database.openHelper.writableDatabase.execSQL("VACUUM INTO ?", arrayOf(plainCopy.absolutePath))
+        android.database.sqlite.SQLiteDatabase.openDatabase(
+            plainCopy.absolutePath,
+            null,
+            android.database.sqlite.SQLiteDatabase.OPEN_READWRITE
+        ).use { copy -> copy.execSQL("UPDATE visit SET date = 'not a date'") }
+        val brokenBackup = File(context.cacheDir, "broken_backup.visitas")
+        plainCopy.inputStream().use { input ->
+            brokenBackup.outputStream().use { output -> encryptionHandler.writeEncrypted(input, output) }
+        }
+
+        // Act
+        val result = backupHandler.restoreBackup(Uri.fromFile(brokenBackup))
+
+        // Assert
+        assertTrue(result.isFailure)
+        assertEquals(listOf(householder), database.householderDao().listAll())
+        assertEquals(listOf(visit), database.visitDao().listAll())
+
+        plainCopy.delete()
+        brokenBackup.delete()
     }
 
     private fun initDatabase() {
