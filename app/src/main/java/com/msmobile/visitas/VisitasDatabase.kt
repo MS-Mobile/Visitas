@@ -30,6 +30,7 @@ import com.msmobile.visitas.migration.MIGRATION_16_17
 import com.msmobile.visitas.migration.MIGRATION_17_18
 import com.msmobile.visitas.migration.MIGRATION_18_19
 import com.msmobile.visitas.migration.MIGRATION_19_20
+import com.msmobile.visitas.privacy.DataErasureDao
 import com.msmobile.visitas.preference.Preference
 import com.msmobile.visitas.preference.PreferenceDao
 import com.msmobile.visitas.preference.PreferenceTypeConverters
@@ -70,6 +71,7 @@ abstract class VisitasDatabase : RoomDatabase() {
     abstract fun visitHouseholderDao(): VisitHouseholderDao
     abstract fun preferenceDao(): PreferenceDao
     abstract fun conversationSnapshotDao(): ConversationSnapshotDao
+    abstract fun dataErasureDao(): DataErasureDao
 
     companion object {
         const val DATABASE_NAME = "visitas"
