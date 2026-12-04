@@ -208,7 +208,7 @@ fun VisitListScreen(
     )
     val chromeOwner = remember { Any() }
 
-    DisposableEffect(Unit) {
+    DisposableEffect(visitListUiState.isOnlineMapEnabled) {
         appScaffoldState.setUiState(
             owner = chromeOwner,
             uiState = AppScaffoldState.UiState(
@@ -253,12 +253,12 @@ private fun visitListTopBarActions(
     onMapClick: () -> Unit,
     onFilterClick: () -> Unit,
 ): List<TopBarAction> {
-    return listOf(
+    return listOfNotNull(
         TopBarAction(
             contentDescription = stringResource(R.string.show_visits_map_content_description),
             icon = Icons.Rounded.Map,
             onClick = onMapClick
-        ),
+        ).takeIf { visitListUiState.isOnlineMapEnabled },
         TopBarAction(
             contentDescription = stringResource(R.string.show_summary_details),
             icon = Icons.Outlined.Analytics,

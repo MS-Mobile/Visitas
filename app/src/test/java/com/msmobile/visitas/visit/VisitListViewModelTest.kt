@@ -14,6 +14,8 @@ import com.msmobile.visitas.util.MockReferenceHolder
 import com.msmobile.visitas.util.PermissionChecker
 import com.msmobile.visitas.util.UserLocationProvider
 import com.msmobile.visitas.util.VisitMapAdapter
+import com.msmobile.visitas.privacy.PrivacyPreferences
+import com.msmobile.visitas.privacy.PrivacySettings
 import junit.framework.TestCase.assertEquals
 import junit.framework.TestCase.assertFalse
 import junit.framework.TestCase.assertNotNull
@@ -205,6 +207,31 @@ class VisitListViewModelTest {
 
         // Assert
         assertFalse(viewModel.uiState.value.showBackupSheet)
+    }
+
+    @Test
+    fun `online map off is reflected in the state`() {
+        // Arrange
+        val viewModel = createViewModel(onlineMapEnabled = false)
+
+        // Assert
+        assertFalse(viewModel.uiState.value.isOnlineMapEnabled)
+    }
+
+    @Test
+    fun `VisitMapSheetClicked does not open the map while the online map is off`() {
+        // Arrange
+        val viewModel = createViewModel(
+            hasLocationPermission = true,
+            userLocation = USER_LOCATION,
+            onlineMapEnabled = false
+        )
+
+        // Act
+        viewModel.onEvent(VisitListViewModel.UiEvent.VisitMapSheetClicked)
+
+        // Assert
+        assertFalse(viewModel.uiState.value.showVisitMapSheet)
     }
 
     @Test
@@ -986,7 +1013,8 @@ class VisitListViewModelTest {
         savedStateHandle: SavedStateHandle = SavedStateHandle(),
         userLocation: UserLocationProvider.UserLocation = UserLocationProvider.UserLocation.NotAvailable,
         routeOptimizerRef: MockReferenceHolder<RouteOptimizer>? = null,
-        routeOptimization: suspend () -> List<RouteOptimizer.OptimizedVisit> = { emptyList() }
+        routeOptimization: suspend () -> List<RouteOptimizer.OptimizedVisit> = { emptyList() },
+        onlineMapEnabled: Boolean = true,
     ): VisitListViewModel {
         val dispatchers = DispatcherProvider(
             io = mainDispatcherRule.dispatcher
@@ -1062,6 +1090,16 @@ class VisitListViewModelTest {
         val visitMapAdapter = mock<VisitMapAdapter> {
             on { toJson(any()) } doReturn "[]"
         }
+        val privacyPreferences = mock<PrivacyPreferences> {
+            on { settings } doReturn MutableStateFlow(
+                PrivacySettings(
+                    crashReportingEnabled = true,
+                    addressLookupEnabled = true,
+                    onlineMapEnabled = onlineMapEnabled,
+                    hasSeenPrivacyNotice = true
+                )
+            )
+        }
 
         return VisitListViewModel(
             visitMapAdapter = visitMapAdapter,
@@ -1075,6 +1113,7 @@ class VisitListViewModelTest {
             routeOptimizer = routeOptimizer,
             syncVisitCalendarEvent = syncVisitCalendarEvent,
             dateTimeProvider = dateTimeProvider,
+            privacyPreferences = privacyPreferences,
             savedStateHandle = savedStateHandle
         )
     }
