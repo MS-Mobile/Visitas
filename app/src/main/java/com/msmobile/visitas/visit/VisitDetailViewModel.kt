@@ -393,9 +393,7 @@ class VisitDetailViewModel
             copy(showAddVisitToCalendarMessage = false)
         }
         viewModelScope.launch(dispatchers.io) {
-            val preference = preferenceRepository.get()
-                .copy(hasSeenAddVisitToCalendarMessage = true)
-            preferenceRepository.save(preference)
+            preferenceRepository.update { it.copy(hasSeenAddVisitToCalendarMessage = true) }
         }
     }
 

@@ -12,9 +12,10 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.verifyBlocking
 
 class PrivacyPreferencesTest {
     @get:Rule
@@ -67,37 +68,45 @@ class PrivacyPreferencesTest {
 
     @Test
     fun `setAddressLookupEnabled saves only that field`() = runTest {
-        val repositoryRef = MockReferenceHolder<PreferenceRepository>()
-        val privacyPreferences = createPrivacyPreferences(stored = basePreference, repositoryRef = repositoryRef)
+        val savedRef = MockReferenceHolder<Preference>()
+        val privacyPreferences = createPrivacyPreferences(stored = basePreference, savedRef = savedRef)
 
         privacyPreferences.setAddressLookupEnabled(false)
 
-        verifyBlocking(requireNotNull(repositoryRef.value)) {
-            save(basePreference.copy(addressLookupEnabled = false))
-        }
+        assertEquals(basePreference.copy(addressLookupEnabled = false), savedRef.value)
+    }
+
+    @Test
+    fun `setCrashReportingEnabled writes an explicit choice`() = runTest {
+        val savedRef = MockReferenceHolder<Preference>()
+        val privacyPreferences = createPrivacyPreferences(stored = basePreference, savedRef = savedRef)
+
+        privacyPreferences.setCrashReportingEnabled(true)
+
+        assertEquals(true, savedRef.value?.crashReportingEnabled)
     }
 
     @Test
     fun `markPrivacyNoticeSeen saves the flag`() = runTest {
-        val repositoryRef = MockReferenceHolder<PreferenceRepository>()
-        val privacyPreferences = createPrivacyPreferences(stored = basePreference, repositoryRef = repositoryRef)
+        val savedRef = MockReferenceHolder<Preference>()
+        val privacyPreferences = createPrivacyPreferences(stored = basePreference, savedRef = savedRef)
 
         privacyPreferences.markPrivacyNoticeSeen()
 
-        verifyBlocking(requireNotNull(repositoryRef.value)) {
-            save(basePreference.copy(hasSeenPrivacyNotice = true))
-        }
+        assertEquals(basePreference.copy(hasSeenPrivacyNotice = true), savedRef.value)
     }
 
     private fun createPrivacyPreferences(
         stored: Preference,
-        repositoryRef: MockReferenceHolder<PreferenceRepository>? = null
+        savedRef: MockReferenceHolder<Preference>? = null
     ): PrivacyPreferences {
         val repository = mock<PreferenceRepository> {
             on { observe() } doReturn MutableStateFlow(stored)
             onBlocking { get() } doReturn stored
+            onBlocking { update(any()) } doSuspendableAnswer { invocation ->
+                savedRef?.value = invocation.getArgument<(Preference) -> Preference>(0)(stored)
+            }
         }
-        repositoryRef?.value = repository
         return PrivacyPreferences(repository)
     }
 

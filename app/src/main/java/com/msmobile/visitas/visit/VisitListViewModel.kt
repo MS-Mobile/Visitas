@@ -217,8 +217,7 @@ constructor(
 
     private fun visitsFilterOptionSelected(option: VisitListDateFilterOption) {
         viewModelScope.launch(dispatchers.io) {
-            val preference = preferenceRepository.get().copy(visitListDateFilterOption = option)
-            preferenceRepository.save(preference = preference)
+            preferenceRepository.update { it.copy(visitListDateFilterOption = option) }
         }
         newState {
             copy(selectedVisitFilterOption = option).applyFilters()
@@ -250,8 +249,7 @@ constructor(
             } else {
                 VisitListDistanceFilterOption.All
             }
-            val preference = preferenceRepository.get().copy(visitListDistanceFilterOption = option)
-            preferenceRepository.save(preference = preference)
+            preferenceRepository.update { it.copy(visitListDistanceFilterOption = option) }
         }
         newState {
             copy(showNearbyVisits = showNearbyVisits).applyFilters()

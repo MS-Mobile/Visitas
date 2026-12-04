@@ -116,11 +116,13 @@ class SettingsDetailViewModel @Inject constructor(
         // A calendar whose provider omits part of its identity cannot be remembered across a
         // restart, so offering it would be offering a control that silently does nothing.
         val calendars = calendarEventManager.getAvailableCalendars().filter { it.identity != null }
-        val preference = preferenceRepository.get()
-        val stored = preference.preferredCalendar
+        val stored = preferenceRepository.get().preferredCalendar
         val isStale = stored != null && calendars.none { it.identity == stored }
         if (isStale) {
-            preferenceRepository.save(preference.withPreferredCalendar(null))
+            // Only clear the calendar that was found stale, not one chosen in the meantime.
+            preferenceRepository.update { preference ->
+                if (preference.preferredCalendar == stored) preference.withPreferredCalendar(null) else preference
+            }
         }
         _uiState.update {
             it.copy(
@@ -133,31 +135,28 @@ class SettingsDetailViewModel @Inject constructor(
     private fun calendarSelected(calendar: CalendarInfo) {
         val identity = calendar.identity
         viewModelScope.launch(dispatchers.io) {
-            preferenceRepository.save(preferenceRepository.get().withPreferredCalendar(identity))
+            preferenceRepository.update { it.withPreferredCalendar(identity) }
         }
         _uiState.update { it.copy(preferredCalendar = identity) }
     }
 
     private fun returnVisitDurationSelected(durationMillis: Long) {
         viewModelScope.launch(dispatchers.io) {
-            val preference = preferenceRepository.get().copy(returnVisitDurationMillis = durationMillis)
-            preferenceRepository.save(preference)
+            preferenceRepository.update { it.copy(returnVisitDurationMillis = durationMillis) }
         }
         _uiState.update { it.copy(returnVisitDurationMillis = durationMillis) }
     }
 
     private fun bibleStudyDurationSelected(durationMillis: Long) {
         viewModelScope.launch(dispatchers.io) {
-            val preference = preferenceRepository.get().copy(bibleStudyDurationMillis = durationMillis)
-            preferenceRepository.save(preference)
+            preferenceRepository.update { it.copy(bibleStudyDurationMillis = durationMillis) }
         }
         _uiState.update { it.copy(bibleStudyDurationMillis = durationMillis) }
     }
 
     private fun mapEngineSelected(engine: VisitMapEngineOption) {
         viewModelScope.launch(dispatchers.io) {
-            val preference = preferenceRepository.get().copy(visitMapEngineOption = engine)
-            preferenceRepository.save(preference)
+            preferenceRepository.update { it.copy(visitMapEngineOption = engine) }
         }
         _uiState.update { it.copy(selectedMapEngine = engine) }
     }
@@ -281,7 +280,7 @@ class SettingsDetailViewModel @Inject constructor(
     }
 
     private suspend fun persistAddVisitsToCalendar(enabled: Boolean) {
-        preferenceRepository.save(preferenceRepository.get().copy(addVisitsToCalendar = enabled))
+        preferenceRepository.update { it.copy(addVisitsToCalendar = enabled) }
     }
 
     private fun handleCreateBackup(successMessage: String, errorMessage: String) {

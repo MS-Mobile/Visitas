@@ -40,6 +40,7 @@ import org.mockito.kotlin.argThat
 import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -113,8 +114,8 @@ class VisitDetailViewModelTest {
     @Test
     fun `onEvent with AddVisitToCalendarMessageDismissed marks the message as seen`() {
         // Arrange
-        val preferenceRepositoryRef = MockReferenceHolder<PreferenceRepository>()
-        val viewModel = createViewModel(preferenceRepositoryRef = preferenceRepositoryRef)
+        val savedPreferenceRef = MockReferenceHolder<Preference>()
+        val viewModel = createViewModel(savedPreferenceRef = savedPreferenceRef)
         viewModel.onEvent(VisitDetailViewModel.UiEvent.ViewCreated(householderId = HOUSEHOLDER_ID))
 
         // Act
@@ -122,16 +123,14 @@ class VisitDetailViewModelTest {
 
         // Assert
         assertFalse(viewModel.uiState.value.showAddVisitToCalendarMessage)
-        verifyBlocking(requireNotNull(preferenceRepositoryRef.value)) {
-            save(argThat { hasSeenAddVisitToCalendarMessage })
-        }
+        assertTrue(requireNotNull(savedPreferenceRef.value).hasSeenAddVisitToCalendarMessage)
     }
 
     @Test
     fun `onEvent with AddVisitToCalendarMessageLearnMoreClicked marks the message as seen`() {
         // Arrange
-        val preferenceRepositoryRef = MockReferenceHolder<PreferenceRepository>()
-        val viewModel = createViewModel(preferenceRepositoryRef = preferenceRepositoryRef)
+        val savedPreferenceRef = MockReferenceHolder<Preference>()
+        val viewModel = createViewModel(savedPreferenceRef = savedPreferenceRef)
         viewModel.onEvent(VisitDetailViewModel.UiEvent.ViewCreated(householderId = HOUSEHOLDER_ID))
 
         // Act
@@ -139,9 +138,7 @@ class VisitDetailViewModelTest {
 
         // Assert
         assertFalse(viewModel.uiState.value.showAddVisitToCalendarMessage)
-        verifyBlocking(requireNotNull(preferenceRepositoryRef.value)) {
-            save(argThat { hasSeenAddVisitToCalendarMessage })
-        }
+        assertTrue(requireNotNull(savedPreferenceRef.value).hasSeenAddVisitToCalendarMessage)
     }
 
     @Test
@@ -1604,7 +1601,7 @@ class VisitDetailViewModelTest {
         addVisitsToCalendar: Boolean = false,
         hasSeenAddVisitToCalendarMessage: Boolean = false,
         savedPreferredCalendar: CalendarIdentity? = null,
-        preferenceRepositoryRef: MockReferenceHolder<PreferenceRepository>? = null,
+        savedPreferenceRef: MockReferenceHolder<Preference>? = null,
         syncVisitCalendarEventRef: MockReferenceHolder<SyncVisitCalendarEventUseCase>? = null,
         uniqueGeneratedIds: Boolean = false,
         addressLookupEnabled: Boolean = true,
@@ -1658,15 +1655,18 @@ class VisitDetailViewModelTest {
         }
         snapshotRepositoryRef?.value = snapshotRepository
 
+        val storedPreference = Preference(
+            visitListDateFilterOption = VisitListDateFilterOption.All,
+            visitListDistanceFilterOption = VisitListDistanceFilterOption.All,
+            addVisitsToCalendar = addVisitsToCalendar,
+            hasSeenAddVisitToCalendarMessage = hasSeenAddVisitToCalendarMessage
+        ).withPreferredCalendar(savedPreferredCalendar)
         val preferenceRepository = mock<PreferenceRepository> {
-            on { get() } doReturn Preference(
-                visitListDateFilterOption = VisitListDateFilterOption.All,
-                visitListDistanceFilterOption = VisitListDistanceFilterOption.All,
-                addVisitsToCalendar = addVisitsToCalendar,
-                hasSeenAddVisitToCalendarMessage = hasSeenAddVisitToCalendarMessage
-            ).withPreferredCalendar(savedPreferredCalendar)
+            on { get() } doReturn storedPreference
+            on { update(any()) } doSuspendableAnswer { invocation ->
+                savedPreferenceRef?.value = invocation.getArgument<(Preference) -> Preference>(0)(storedPreference)
+            }
         }
-        preferenceRepositoryRef?.value = preferenceRepository
 
         val addressProvider = mock<AddressProvider> {
             onBlocking { getAddressFromLatLong(any(), any()) } doReturn addressFromLatLong
