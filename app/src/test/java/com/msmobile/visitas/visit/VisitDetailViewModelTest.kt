@@ -1510,6 +1510,30 @@ class VisitDetailViewModelTest {
     }
 
     @Test
+    fun `LoadAddressClicked with address lookup off and no location reports no address found`() {
+        // Arrange
+        val addressRef = MockReferenceHolder<AddressProvider>()
+        val viewModel = createViewModel(
+            addressLookupEnabled = false,
+            currentLatLong = null,
+            addressProviderRef = addressRef
+        )
+        viewModel.onEvent(VisitDetailViewModel.UiEvent.ViewCreated(householderId = HOUSEHOLDER_ID))
+
+        // Act
+        viewModel.onEvent(VisitDetailViewModel.UiEvent.LoadAddressClicked)
+        mainDispatcherRule.dispatcher.scheduler.advanceUntilIdle()
+
+        // Assert
+        val state = viewModel.uiState.value
+        assertNull(state.householder.editable.addressLatitude)
+        assertNull(state.householder.editable.addressLongitude)
+        assertFalse(state.householder.isLoadingAddress)
+        assertEquals(VisitDetailViewModel.UiEventState.NoAddressFound, state.eventState)
+        verifyBlocking(requireNotNull(addressRef.value), never()) { getAddressListFromCurrentLocation() }
+    }
+
+    @Test
     fun `LookUpAddressFromLatLongClicked with address lookup off keeps the coordinates and skips Google`() {
         // Arrange
         val addressRef = MockReferenceHolder<AddressProvider>()

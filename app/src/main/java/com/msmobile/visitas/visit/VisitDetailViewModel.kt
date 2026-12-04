@@ -1713,7 +1713,6 @@ class VisitDetailViewModel
     sealed class UiEventState {
         data object Idle : UiEventState()
         data object NoAddressFound : UiEventState()
-
         data object AddressLookupDisabled : UiEventState()
         data object Saving : UiEventState()
         data object SaveSucceeded : UiEventState()
