@@ -142,9 +142,10 @@ Parts, in order:
   2. In one Room transaction, delete all rows of `visit`, `visit_snapshot`, `householder`,
      `householder_snapshot`, `conversation` and `conversation_snapshot`. `preference` is kept.
 - If the transaction fails, nothing is deleted and an error snackbar is shown
-  (`UiEventState.Error`).
-- On success, `MainActivityViewModel` resets both tabs' back stacks to their roots so no screen
-  stays open on deleted data, and a snackbar says "All data deleted".
+  (`DeleteAllDataState.Failed`).
+- On success, `Main.kt` removes every entry from both tabs' back stacks except each tab's root and
+  `Settings`, so no screen stays open on deleted data while Settings (and its ViewModel) remains
+  to show the "All data deleted" snackbar.
 
 ## Code layout
 
@@ -157,7 +158,7 @@ New package `privacy/`: `PrivacyPreferences`, `CrashReporting` (wraps `SentryAnd
 Unit tests (project conventions: `MainDispatcherRule`, mocks only inside factories):
 
 - `SettingsDetailViewModel` — each switch writes its preference; delete flow goes
-  Idle → Loading → Success, and Error when the use case throws.
+  Hidden → Confirming → Deleting → Deleted, and Failed when the use case fails.
 - `DeleteAllDataUseCase` — deletes calendar events only with permission, continues past a failed
   event, clears all six tables and keeps `preference`.
 - `VisitDetailViewModel` — with address lookup off, "use current location" stores coordinates and
