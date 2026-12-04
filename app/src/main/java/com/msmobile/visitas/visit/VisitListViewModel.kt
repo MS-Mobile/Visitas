@@ -297,7 +297,8 @@ constructor(
                     subject = visitModel.subject,
                     date = visitModel.date,
                     isDone = visitModel.isDone,
-                    householderName = visit.householderName
+                    householderName = visit.householderName,
+                    previousHouseholderName = null
                 )
             } else {
                 visitModel.calendarEventId

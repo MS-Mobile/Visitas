@@ -2,6 +2,7 @@ package com.msmobile.visitas.privacy
 
 import com.msmobile.visitas.util.BackupHandler
 import com.msmobile.visitas.util.CalendarEventManager
+import com.msmobile.visitas.util.DeleteEventResult
 import com.msmobile.visitas.util.Logger
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
@@ -13,7 +14,11 @@ sealed class DeleteAllDataOutcome {
     /** Everything is gone, calendar events included. */
     data object Deleted : DeleteAllDataOutcome()
 
-    /** The data is gone, but [count] calendar events could not be removed from the calendar. */
+    /**
+     * The data is gone, but [count] of the app's calendar events could not be removed from the
+     * calendar. Ids that no longer point at an event of the app's are not counted: there was nothing
+     * of the app's to remove.
+     */
     data class DeletedCalendarEventsLeft(val count: Int) : DeleteAllDataOutcome()
 }
 
@@ -39,16 +44,16 @@ class DeleteAllDataUseCase @Inject constructor(
      * into a failure, since by then the data is already gone.
      */
     suspend operator fun invoke(): Result<DeleteAllDataOutcome> {
-        val calendarEventIds = try {
+        val calendarEvents = try {
             // Read first: once the rows are deleted, the ids of their events are lost.
-            dataErasureDao.listCalendarEventIds().also { dataErasureDao.deleteAll() }
+            dataErasureDao.listCalendarEvents().also { dataErasureDao.deleteAll() }
         } catch (error: Exception) {
             if (error is CancellationException) throw error
             logger.error(TAG, "Failed to delete all data", error)
             return Result.failure(error)
         }
         dataErasureEvents.allDataErased()
-        val calendarEventsLeft = deleteCalendarEvents(calendarEventIds)
+        val calendarEventsLeft = deleteCalendarEvents(calendarEvents)
         deleteLocalBackupCopies()
         compactDatabase()
         return Result.success(
@@ -60,19 +65,22 @@ class DeleteAllDataUseCase @Inject constructor(
         )
     }
 
-    /** Returns how many of the events could not be removed. */
-    private suspend fun deleteCalendarEvents(eventIds: List<Long>): Int {
-        if (eventIds.isEmpty()) return 0
-        if (!calendarEventManager.hasCalendarPermission()) return eventIds.size
-        return eventIds.count { eventId ->
-            val deleted = try {
-                calendarEventManager.deleteEvent(eventId)
+    /**
+     * Returns how many of the events could not be removed. Only the app's own events are removed;
+     * an id that points at anyone else's event is skipped and not counted.
+     */
+    private suspend fun deleteCalendarEvents(events: List<VisitCalendarEvent>): Int {
+        if (events.isEmpty()) return 0
+        if (!calendarEventManager.hasCalendarPermission()) return events.size
+        return events.count { event ->
+            val result = try {
+                calendarEventManager.deleteEvent(event.calendarEventId, event.householderNames)
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 logger.error(TAG, "Calendar event could not be deleted", error)
-                false
+                DeleteEventResult.FAILED
             }
-            !deleted
+            result == DeleteEventResult.FAILED
         }
     }
 

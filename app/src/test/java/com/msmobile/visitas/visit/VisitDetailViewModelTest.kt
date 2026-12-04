@@ -41,6 +41,7 @@ import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -391,7 +392,7 @@ class VisitDetailViewModelTest {
 
         // Assert
         verifyBlocking(requireNotNull(syncVisitCalendarEventRef.value)) {
-            invoke(anyOrNull(), anyOrNull(), any(), any(), any(), any(), any())
+            invoke(anyOrNull(), anyOrNull(), any(), any(), any(), any(), any(), anyOrNull())
         }
     }
 
@@ -411,7 +412,7 @@ class VisitDetailViewModelTest {
 
         // Assert
         verifyBlocking(requireNotNull(syncVisitCalendarEventRef.value), never()) {
-            invoke(anyOrNull(), anyOrNull(), any(), any(), any(), any(), any())
+            invoke(anyOrNull(), anyOrNull(), any(), any(), any(), any(), any(), anyOrNull())
         }
     }
 
@@ -437,7 +438,7 @@ class VisitDetailViewModelTest {
 
         // Assert
         verifyBlocking(requireNotNull(syncVisitCalendarEventRef.value)) {
-            invoke(anyOrNull(), argThat { preferredCalendar == chosen }, any(), any(), any(), any(), any())
+            invoke(anyOrNull(), argThat { preferredCalendar == chosen }, any(), any(), any(), any(), any(), anyOrNull())
         }
     }
 
@@ -459,6 +460,48 @@ class VisitDetailViewModelTest {
         // Assert — events already on the calendar keep their id instead of being orphaned
         verifyBlocking(requireNotNull(visitRepositoryRef.value), atLeastOnce()) {
             save(argThat { calendarEventId == EXISTING_CALENDAR_EVENT_ID })
+        }
+    }
+
+    @Test
+    fun `save lets the calendar sync recognize events by the householder name they were saved under`() {
+        // Arrange
+        val syncVisitCalendarEventRef = MockReferenceHolder<SyncVisitCalendarEventUseCase>()
+        val viewModel = createViewModel(
+            addVisitsToCalendar = true,
+            householderSnapshot = HouseholderSnapshot(createHouseholder().copy(name = SAVED_NAME)),
+            syncVisitCalendarEventRef = syncVisitCalendarEventRef
+        )
+        viewModel.onEvent(VisitDetailViewModel.UiEvent.ViewCreated(householderId = HOUSEHOLDER_ID))
+
+        // Act
+        viewModel.onEvent(VisitDetailViewModel.UiEvent.SaveClicked)
+        mainDispatcherRule.dispatcher.scheduler.advanceUntilIdle()
+
+        // Assert
+        verifyBlocking(requireNotNull(syncVisitCalendarEventRef.value)) {
+            invoke(anyOrNull(), anyOrNull(), any(), any(), any(), any(), eq("Test Name"), eq(SAVED_NAME))
+        }
+    }
+
+    @Test
+    fun `deleting the householder deletes its events only when they carry its current or saved name`() {
+        // Arrange
+        val calendarEventManagerRef = MockReferenceHolder<CalendarEventManager>()
+        val viewModel = createViewModel(
+            liveVisits = createVisitList().map { it.copy(calendarEventId = EXISTING_CALENDAR_EVENT_ID) },
+            householderSnapshot = HouseholderSnapshot(createHouseholder().copy(name = SAVED_NAME)),
+            calendarEventManagerRef = calendarEventManagerRef
+        )
+        viewModel.onEvent(VisitDetailViewModel.UiEvent.ViewCreated(householderId = HOUSEHOLDER_ID))
+
+        // Act
+        viewModel.onEvent(VisitDetailViewModel.UiEvent.DeleteAccepted)
+        mainDispatcherRule.dispatcher.scheduler.advanceUntilIdle()
+
+        // Assert
+        verifyBlocking(requireNotNull(calendarEventManagerRef.value)) {
+            deleteEvent(eq(EXISTING_CALENDAR_EVENT_ID), eq(setOf("Test Name", SAVED_NAME)))
         }
     }
 
@@ -1603,6 +1646,7 @@ class VisitDetailViewModelTest {
         savedPreferredCalendar: CalendarIdentity? = null,
         savedPreferenceRef: MockReferenceHolder<Preference>? = null,
         syncVisitCalendarEventRef: MockReferenceHolder<SyncVisitCalendarEventUseCase>? = null,
+        calendarEventManagerRef: MockReferenceHolder<CalendarEventManager>? = null,
         uniqueGeneratedIds: Boolean = false,
         addressLookupEnabled: Boolean = true,
         currentLatLong: LatLong? = null,
@@ -1695,6 +1739,7 @@ class VisitDetailViewModelTest {
         val calendarEventManager = mock<CalendarEventManager> {
             on { hasCalendarPermission() } doReturn false
         }
+        calendarEventManagerRef?.value = calendarEventManager
         val syncVisitCalendarEvent = mock<SyncVisitCalendarEventUseCase>()
         syncVisitCalendarEventRef?.value = syncVisitCalendarEvent
         val visitTimeValidator = mock<VisitTimeValidator> {
@@ -1820,5 +1865,6 @@ class VisitDetailViewModelTest {
         private const val LOOKUP_LATITUDE = -28.6775
         private const val LOOKUP_LONGITUDE = -49.3697
         private const val EXISTING_CALENDAR_EVENT_ID = 77L
+        private const val SAVED_NAME = "Saved Name"
     }
 }

@@ -2,6 +2,7 @@ package com.msmobile.visitas.privacy
 
 import com.msmobile.visitas.util.BackupHandler
 import com.msmobile.visitas.util.CalendarEventManager
+import com.msmobile.visitas.util.DeleteEventResult
 import com.msmobile.visitas.util.Logger
 import com.msmobile.visitas.util.MainDispatcherRule
 import com.msmobile.visitas.util.MockReferenceHolder
@@ -13,6 +14,7 @@ import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -34,7 +36,7 @@ class DeleteAllDataUseCaseTest {
         val calendarRef = MockReferenceHolder<CalendarEventManager>()
         val daoRef = MockReferenceHolder<DataErasureDao>()
         val useCase = createUseCase(
-            calendarEventIds = listOf(10L, 11L),
+            calendarEvents = listOf(event(10L), event(11L)),
             calendarRef = calendarRef,
             daoRef = daoRef
         )
@@ -45,10 +47,10 @@ class DeleteAllDataUseCaseTest {
         val dao = requireNotNull(daoRef.value)
         val calendar = requireNotNull(calendarRef.value)
         val order = inOrder(dao, calendar)
-        order.verify(dao).listCalendarEventIds()
+        order.verify(dao).listCalendarEvents()
         order.verify(dao).deleteAll()
-        order.verify(calendar).deleteEvent(10L)
-        order.verify(calendar).deleteEvent(11L)
+        order.verify(calendar).deleteEvent(10L, setOf(HOUSEHOLDER_NAME))
+        order.verify(calendar).deleteEvent(11L, setOf(HOUSEHOLDER_NAME))
     }
 
     @Test
@@ -58,7 +60,7 @@ class DeleteAllDataUseCaseTest {
         val compactorRef = MockReferenceHolder<DatabaseCompactor>()
         val eventsRef = MockReferenceHolder<DataErasureEvents>()
         val useCase = createUseCase(
-            calendarEventIds = listOf(10L),
+            calendarEvents = listOf(event(10L)),
             deleteFails = true,
             calendarRef = calendarRef,
             backupRef = backupRef,
@@ -69,7 +71,7 @@ class DeleteAllDataUseCaseTest {
         val result = useCase()
 
         assertTrue(result.isFailure)
-        verifyBlocking(requireNotNull(calendarRef.value), never()) { deleteEvent(any()) }
+        verifyBlocking(requireNotNull(calendarRef.value), never()) { deleteEvent(any(), any()) }
         verifyBlocking(requireNotNull(backupRef.value), never()) { deleteLocalCopies() }
         verifyBlocking(requireNotNull(compactorRef.value), never()) { compact() }
         assertEquals(0, requireNotNull(eventsRef.value).generation.value)
@@ -112,7 +114,7 @@ class DeleteAllDataUseCaseTest {
     fun `without calendar permission every event is reported as left`() = runTest {
         val calendarRef = MockReferenceHolder<CalendarEventManager>()
         val useCase = createUseCase(
-            calendarEventIds = listOf(10L, 11L),
+            calendarEvents = listOf(event(10L), event(11L)),
             hasCalendarPermission = false,
             calendarRef = calendarRef
         )
@@ -120,7 +122,7 @@ class DeleteAllDataUseCaseTest {
         val result = useCase()
 
         assertEquals(DeleteAllDataOutcome.DeletedCalendarEventsLeft(2), result.getOrNull())
-        verifyBlocking(requireNotNull(calendarRef.value), never()) { deleteEvent(any()) }
+        verifyBlocking(requireNotNull(calendarRef.value), never()) { deleteEvent(any(), any()) }
     }
 
     @Test
@@ -133,12 +135,54 @@ class DeleteAllDataUseCaseTest {
     @Test
     fun `events the calendar did not delete are reported as left`() = runTest {
         val useCase = createUseCase(
-            calendarEventIds = listOf(10L, 11L, 12L),
+            calendarEvents = listOf(event(10L), event(11L), event(12L)),
             undeletableEventIds = setOf(11L),
             throwingEventIds = setOf(12L)
         )
 
         assertEquals(DeleteAllDataOutcome.DeletedCalendarEventsLeft(2), useCase().getOrNull())
+    }
+
+    @Test
+    fun `ids that are not the app's events are skipped and not reported as left`() = runTest {
+        val useCase = createUseCase(
+            calendarEvents = listOf(event(10L), event(11L), event(12L)),
+            notOwnedEventIds = setOf(10L, 11L),
+            undeletableEventIds = setOf(12L)
+        )
+
+        assertEquals(DeleteAllDataOutcome.DeletedCalendarEventsLeft(1), useCase().getOrNull())
+    }
+
+    @Test
+    fun `when only ids that are not the app's events remain, the data is simply deleted`() = runTest {
+        val useCase = createUseCase(
+            calendarEvents = listOf(event(10L)),
+            notOwnedEventIds = setOf(10L)
+        )
+
+        assertEquals(DeleteAllDataOutcome.Deleted, useCase().getOrNull())
+    }
+
+    @Test
+    fun `each event is checked against the live and the last saved householder name`() = runTest {
+        val calendarRef = MockReferenceHolder<CalendarEventManager>()
+        val useCase = createUseCase(
+            calendarEvents = listOf(
+                VisitCalendarEvent(
+                    calendarEventId = 10L,
+                    householderName = "Draft name",
+                    savedHouseholderName = HOUSEHOLDER_NAME
+                )
+            ),
+            calendarRef = calendarRef
+        )
+
+        useCase()
+
+        verifyBlocking(requireNotNull(calendarRef.value)) {
+            deleteEvent(eq(10L), eq(setOf("Draft name", HOUSEHOLDER_NAME)))
+        }
     }
 
     @Test
@@ -152,8 +196,9 @@ class DeleteAllDataUseCaseTest {
         visits: Int = 0,
         householders: Int = 0,
         conversations: Int = 0,
-        calendarEventIds: List<Long> = emptyList(),
+        calendarEvents: List<VisitCalendarEvent> = emptyList(),
         undeletableEventIds: Set<Long> = emptySet(),
+        notOwnedEventIds: Set<Long> = emptySet(),
         throwingEventIds: Set<Long> = emptySet(),
         hasCalendarPermission: Boolean = true,
         listIdsFails: Boolean = false,
@@ -171,9 +216,9 @@ class DeleteAllDataUseCaseTest {
             onBlocking { countHouseholders() } doReturn householders
             onBlocking { countConversations() } doReturn conversations
             if (listIdsFails) {
-                onBlocking { listCalendarEventIds() } doAnswer { throw IllegalStateException("db") }
+                onBlocking { listCalendarEvents() } doAnswer { throw IllegalStateException("db") }
             } else {
-                onBlocking { listCalendarEventIds() } doReturn calendarEventIds
+                onBlocking { listCalendarEvents() } doReturn calendarEvents
             }
             if (deleteFails) {
                 onBlocking { deleteAll() } doAnswer { throw IllegalStateException("db") }
@@ -181,10 +226,14 @@ class DeleteAllDataUseCaseTest {
         }
         val calendar = mock<CalendarEventManager> {
             on { hasCalendarPermission() } doReturn hasCalendarPermission
-            onBlocking { deleteEvent(any()) } doAnswer { invocation ->
+            onBlocking { deleteEvent(any(), any()) } doAnswer { invocation ->
                 val eventId = invocation.getArgument<Long>(0)
-                if (eventId in throwingEventIds) throw SecurityException("calendar")
-                eventId !in undeletableEventIds
+                when (eventId) {
+                    in throwingEventIds -> throw SecurityException("calendar")
+                    in notOwnedEventIds -> DeleteEventResult.NOT_OURS_OR_MISSING
+                    in undeletableEventIds -> DeleteEventResult.FAILED
+                    else -> DeleteEventResult.DELETED
+                }
             }
         }
         val backupHandler = mock<BackupHandler> {
@@ -213,5 +262,15 @@ class DeleteAllDataUseCaseTest {
             dataErasureEvents = events,
             logger = mock<Logger>()
         )
+    }
+
+    private fun event(calendarEventId: Long) = VisitCalendarEvent(
+        calendarEventId = calendarEventId,
+        householderName = HOUSEHOLDER_NAME,
+        savedHouseholderName = null
+    )
+
+    private companion object {
+        const val HOUSEHOLDER_NAME = "Maria"
     }
 }

@@ -794,13 +794,18 @@ class VisitDetailViewModel
         }
         viewModelScope.launch(dispatchers.io) {
             // Delete all calendar events for this householder's visits
+            val householder = _uiState.value.householder
+            val householderNames = setOfNotNull(
+                householder.editable.name,
+                savedHouseholderName(householder.id)
+            )
             _uiState.value.visitList.forEach { visit ->
                 visit.calendarEventId?.let { eventId ->
-                    calendarEventManager.deleteEvent(eventId)
+                    calendarEventManager.deleteEvent(eventId, householderNames)
                 }
             }
 
-            val id = uiState.value.householder.id
+            val id = householder.id
             householderRepository.deleteById(id)
             newState {
                 copy(
@@ -1008,13 +1013,19 @@ class VisitDetailViewModel
         }
         viewModelScope.launch(dispatchers.io) {
             val householderModel = _uiState.value.householder.finalized().asModel
+            // Read before the save overwrites it: the visits' events still carry the saved name.
+            val savedHouseholderName = savedHouseholderName(householderModel.id)
             addOrUpdateHouseholder(householderModel)
             val householderId = householderModel.id
             val houseHolder = householderModel.asState
-            deleteRemovedVisits(_uiState.value.visitList)
+            deleteRemovedVisits(
+                visitList = _uiState.value.visitList,
+                householderNames = setOfNotNull(householderModel.name, savedHouseholderName)
+            )
             val visitList = addOrUpdateVisits(
                 householderId = householderId,
                 householderName = householderModel.name,
+                savedHouseholderName = savedHouseholderName,
                 visitList = _uiState.value.visitList.map { it.finalized() }
             )
 
@@ -1034,13 +1045,26 @@ class VisitDetailViewModel
         }
     }
 
-    private suspend fun deleteRemovedVisits(visitList: List<VisitState>) {
+    /**
+     * The householder's name as last saved, which is what the titles of its visits' calendar events
+     * carry: the snapshot while an edit is in progress, otherwise the stored row. Null for a
+     * householder that was never stored.
+     */
+    private suspend fun savedHouseholderName(householderId: UUID): String? {
+        return snapshotRepository.getHouseholderSnapshot(householderId)?.householder?.name
+            ?: householderRepository.getByIdOrNull(householderId)?.name
+    }
+
+    private suspend fun deleteRemovedVisits(
+        visitList: List<VisitState>,
+        householderNames: Set<String>
+    ) {
         val removedVisits = visitList.filter { it.wasRemoved }
 
         // Delete calendar events for removed visits
         removedVisits.forEach { visit ->
             visit.calendarEventId?.let { eventId ->
-                calendarEventManager.deleteEvent(eventId)
+                calendarEventManager.deleteEvent(eventId, householderNames)
             }
         }
 
@@ -1057,6 +1081,7 @@ class VisitDetailViewModel
     private suspend fun addOrUpdateVisits(
         householderId: UUID,
         householderName: String,
+        savedHouseholderName: String?,
         visitList: List<VisitState>
     ): List<VisitState> {
         // The preference is read once for the whole batch rather than per visit. Note this does
@@ -1077,7 +1102,8 @@ class VisitDetailViewModel
                     subject = visitState.subject,
                     date = visitState.date,
                     isDone = visitState.isDone,
-                    householderName = householderName
+                    householderName = householderName,
+                    previousHouseholderName = savedHouseholderName
                 )
             } else {
                 visitState.calendarEventId

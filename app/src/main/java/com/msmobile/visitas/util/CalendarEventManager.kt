@@ -5,17 +5,29 @@ import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.provider.CalendarContract
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.Duration
 import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlin.coroutines.cancellation.CancellationException
 
+/** What [CalendarEventManager.deleteEvent] did with an event id. */
+enum class DeleteEventResult {
+    /** The app's event was removed from the calendar. */
+    DELETED,
+
+    /** There was nothing of the app's to delete: no event has that id, or it isn't the app's. */
+    NOT_OURS_OR_MISSING,
+
+    /** The app's event could not be removed, or the calendar could not be read. */
+    FAILED
+}
+
 class CalendarEventManager(
     private val context: Context,
     private val permissionChecker: PermissionChecker,
-    private val logger: Logger
+    private val logger: Logger,
+    private val dispatchers: DispatcherProvider
 ) {
     fun hasCalendarPermission(): Boolean {
         return permissionChecker.hasPermissions(
@@ -24,6 +36,11 @@ class CalendarEventManager(
         )
     }
 
+    /**
+     * Updates the event [eventId] when it is one of the app's (see [isOwnedCalendarEvent], which
+     * [householderNames] feeds), and otherwise adds a new event. Returns the id of the event written,
+     * which differs from [eventId] whenever a new one was added, or null when nothing was written.
+     */
     suspend fun saveEvent(
         eventId: Long? = null,
         calendar: CalendarIdentity? = null,
@@ -31,14 +48,15 @@ class CalendarEventManager(
         description: String,
         startTime: LocalDateTime,
         duration: Duration = DEFAULT_DURATION,
-        isDone: Boolean = false
-    ): Long? = withContext(Dispatchers.IO) {
+        isDone: Boolean = false,
+        householderNames: Collection<String>
+    ): Long? = withContext(dispatchers.io) {
         if (!hasCalendarPermission()) {
             return@withContext null
         }
 
         val resolvedCalendar = resolveCalendar(calendar) ?: return@withContext null
-        val eventTitle = if (isDone) "$CHECKMARK$title" else title
+        val eventTitle = if (isDone) "$CALENDAR_EVENT_DONE_PREFIX$title" else title
         val startMillis = startTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val endMillis = startMillis + duration.toMillis()
 
@@ -46,6 +64,9 @@ class CalendarEventManager(
         // in the color of the calendar it belongs to. Note this block also feeds updateEvent, and
         // omitting the column leaves any key an existing event already carries untouched — events
         // created before this change keep their old color, which is intended.
+        //
+        // CUSTOM_APP_PACKAGE marks the event as the app's (see isOwnedCalendarEvent). It is written
+        // on updates too, so an event added before the marker existed carries it from then on.
         val values = ContentValues().apply {
             put(CalendarContract.Events.CALENDAR_ID, resolvedCalendar.id)
             put(CalendarContract.Events.TITLE, eventTitle)
@@ -53,9 +74,21 @@ class CalendarEventManager(
             put(CalendarContract.Events.DTSTART, startMillis)
             put(CalendarContract.Events.DTEND, endMillis)
             put(CalendarContract.Events.EVENT_TIMEZONE, ZoneId.systemDefault().id)
+            put(CalendarContract.Events.CUSTOM_APP_PACKAGE, context.packageName)
         }
 
-        return@withContext if (eventId != null && eventExists(eventId)) {
+        // An id that points at someone else's event (a restored backup, a reused id) gets a new
+        // event of the app's instead, so the user's event is never overwritten.
+        val isOwnExistingEvent = eventId != null && try {
+            findEvent(eventId)?.isOwned(householderNames) == true
+        } catch (e: Exception) {
+            if (e is CancellationException) {
+                throw e
+            }
+            logger.error(TAG, "Failed to read calendar event $eventId", e)
+            false
+        }
+        return@withContext if (eventId != null && isOwnExistingEvent) {
             updateEvent(eventId, values)
         } else {
             insertEvent(values)
@@ -66,28 +99,40 @@ class CalendarEventManager(
      * The calendars the app may write to, ordered best-candidate-first. Empty without calendar
      * permission, and also on a provider error, which is logged.
      */
-    suspend fun getAvailableCalendars(): List<CalendarInfo> = withContext(Dispatchers.IO) {
+    suspend fun getAvailableCalendars(): List<CalendarInfo> = withContext(dispatchers.io) {
         if (!hasCalendarPermission()) {
             return@withContext emptyList()
         }
         queryWritableCalendars()
     }
 
-    suspend fun deleteEvent(eventId: Long): Boolean = withContext(Dispatchers.IO) {
+    /**
+     * Deletes the event [eventId] only if it is one of the app's (see [isOwnedCalendarEvent], which
+     * [householderNames] feeds). Any other event is left alone and reported as
+     * [DeleteEventResult.NOT_OURS_OR_MISSING].
+     */
+    suspend fun deleteEvent(
+        eventId: Long,
+        householderNames: Collection<String>
+    ): DeleteEventResult = withContext(dispatchers.io) {
         if (!hasCalendarPermission()) {
-            return@withContext false
+            return@withContext DeleteEventResult.FAILED
         }
 
         try {
+            val event = findEvent(eventId)
+            if (event == null || !event.isOwned(householderNames)) {
+                return@withContext DeleteEventResult.NOT_OURS_OR_MISSING
+            }
             val uri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId)
             val rowsDeleted = context.contentResolver.delete(uri, null, null)
-            rowsDeleted > 0
+            if (rowsDeleted > 0) DeleteEventResult.DELETED else DeleteEventResult.FAILED
         } catch (e: Exception) {
             if (e is CancellationException) {
                 throw e
             }
             logger.error(TAG, "Failed to delete calendar event $eventId", e)
-            false
+            DeleteEventResult.FAILED
         }
     }
 
@@ -186,28 +231,50 @@ class CalendarEventManager(
         }
     }
 
-    private fun eventExists(eventId: Long): Boolean {
+    /** The event [eventId], or null when there is none. Throws when the calendar can't be read. */
+    private fun findEvent(eventId: Long): StoredEvent? {
         val uri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId)
-        return try {
-            context.contentResolver.query(
-                /* uri = */ uri,
-                /* projection = */ arrayOf(CalendarContract.Events._ID),
-                /* selection = */ null,
-                /* selectionArgs = */ null,
-                /* sortOrder = */ null
-            )?.use { cursor ->
-                cursor.count > 0
-            } ?: false
-        } catch (e: Exception) {
-            logger.error(TAG, "Failed to check if calendar event $eventId exists", e)
-            false
+        return context.contentResolver.query(
+            /* uri = */ uri,
+            /* projection = */ STORED_EVENT_PROJECTION,
+            /* selection = */ null,
+            /* selectionArgs = */ null,
+            /* sortOrder = */ null
+        )?.use { cursor ->
+            if (!cursor.moveToFirst()) return@use null
+            val customAppPackageIndex =
+                cursor.getColumnIndex(CalendarContract.Events.CUSTOM_APP_PACKAGE)
+            val titleIndex = cursor.getColumnIndex(CalendarContract.Events.TITLE)
+            StoredEvent(
+                customAppPackage = if (customAppPackageIndex >= 0) {
+                    cursor.getString(customAppPackageIndex)
+                } else {
+                    null
+                },
+                title = if (titleIndex >= 0) cursor.getString(titleIndex) else null
+            )
         }
     }
 
+    private fun StoredEvent.isOwned(householderNames: Collection<String>): Boolean =
+        isOwnedCalendarEvent(
+            customAppPackage = customAppPackage,
+            title = title,
+            ourPackage = context.packageName,
+            householderNames = householderNames
+        )
+
+    private data class StoredEvent(val customAppPackage: String?, val title: String?)
+
     companion object {
         private const val TAG = "CalendarEventManager"
-        private const val CHECKMARK = "✅ "
         private val DEFAULT_DURATION: Duration = Duration.ofMinutes(30)
+
+        private val STORED_EVENT_PROJECTION = arrayOf(
+            CalendarContract.Events._ID,
+            CalendarContract.Events.CUSTOM_APP_PACKAGE,
+            CalendarContract.Events.TITLE
+        )
 
         private val WRITABLE_CALENDAR_PROJECTION = arrayOf(
             CalendarContract.Calendars._ID,
