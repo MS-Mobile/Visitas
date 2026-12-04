@@ -6,6 +6,8 @@ import com.msmobile.visitas.preference.Preference
 import com.msmobile.visitas.preference.PreferenceRepository
 import com.msmobile.visitas.preference.preferredCalendar
 import com.msmobile.visitas.preference.withPreferredCalendar
+import com.msmobile.visitas.privacy.PrivacyPreferences
+import com.msmobile.visitas.privacy.PrivacySettings
 import com.msmobile.visitas.util.AppVersionProvider
 import com.msmobile.visitas.util.BackupHandler
 import com.msmobile.visitas.util.CalendarEventManager
@@ -224,7 +226,8 @@ class SettingsDetailViewModelTest {
             calendarEventManager = calendarEventManager,
             backupHandler = mock(),
             dispatchers = DispatcherProvider(io = testDispatcher),
-            appVersionProvider = AppVersionProvider
+            appVersionProvider = AppVersionProvider,
+            privacyPreferences = mock()
         )
 
         viewModel.onEvent(SettingsDetailViewModel.UiEvent.CalendarPermissionGranted)
@@ -440,6 +443,70 @@ class SettingsDetailViewModelTest {
         }
     }
 
+    @Test
+    fun `ViewCreated loads the privacy switches`() {
+        // Arrange
+        val viewModel = createViewModel(
+            savedPrivacySettings = PrivacySettings(
+                crashReportingEnabled = false,
+                addressLookupEnabled = true,
+                onlineMapEnabled = false,
+                hasSeenPrivacyNotice = true
+            )
+        )
+
+        // Act
+        viewModel.onEvent(SettingsDetailViewModel.UiEvent.ViewCreated)
+
+        // Assert
+        val state = viewModel.uiState.value
+        assertFalse(state.crashReportingEnabled)
+        assertTrue(state.addressLookupEnabled)
+        assertFalse(state.onlineMapEnabled)
+    }
+
+    @Test
+    fun `CrashReportingToggled saves the choice and updates the state`() {
+        // Arrange
+        val privacyRef = MockReferenceHolder<PrivacyPreferences>()
+        val viewModel = createViewModel(privacyPreferencesRef = privacyRef)
+
+        // Act
+        viewModel.onEvent(SettingsDetailViewModel.UiEvent.CrashReportingToggled(enabled = false))
+
+        // Assert
+        verifyBlocking(requireNotNull(privacyRef.value)) { setCrashReportingEnabled(false) }
+        assertFalse(viewModel.uiState.value.crashReportingEnabled)
+    }
+
+    @Test
+    fun `AddressLookupToggled saves the choice and updates the state`() {
+        // Arrange
+        val privacyRef = MockReferenceHolder<PrivacyPreferences>()
+        val viewModel = createViewModel(privacyPreferencesRef = privacyRef)
+
+        // Act
+        viewModel.onEvent(SettingsDetailViewModel.UiEvent.AddressLookupToggled(enabled = false))
+
+        // Assert
+        verifyBlocking(requireNotNull(privacyRef.value)) { setAddressLookupEnabled(false) }
+        assertFalse(viewModel.uiState.value.addressLookupEnabled)
+    }
+
+    @Test
+    fun `OnlineMapToggled saves the choice and updates the state`() {
+        // Arrange
+        val privacyRef = MockReferenceHolder<PrivacyPreferences>()
+        val viewModel = createViewModel(privacyPreferencesRef = privacyRef)
+
+        // Act
+        viewModel.onEvent(SettingsDetailViewModel.UiEvent.OnlineMapToggled(enabled = false))
+
+        // Assert
+        verifyBlocking(requireNotNull(privacyRef.value)) { setOnlineMapEnabled(false) }
+        assertFalse(viewModel.uiState.value.onlineMapEnabled)
+    }
+
     private fun createViewModel(
         savedMapEngine: VisitMapEngineOption = VisitMapEngineOption.MapLibre,
         savedAddVisitsToCalendar: Boolean = false,
@@ -449,7 +516,14 @@ class SettingsDetailViewModelTest {
         availableCalendars: List<CalendarInfo> = emptyList(),
         hasCalendarPermission: Boolean = true,
         preferenceRepositoryRef: MockReferenceHolder<PreferenceRepository>? = null,
-        calendarEventManagerRef: MockReferenceHolder<CalendarEventManager>? = null
+        calendarEventManagerRef: MockReferenceHolder<CalendarEventManager>? = null,
+        savedPrivacySettings: PrivacySettings = PrivacySettings(
+            crashReportingEnabled = true,
+            addressLookupEnabled = true,
+            onlineMapEnabled = true,
+            hasSeenPrivacyNotice = true
+        ),
+        privacyPreferencesRef: MockReferenceHolder<PrivacyPreferences>? = null
     ): SettingsDetailViewModel {
         val dispatchers = DispatcherProvider(io = mainDispatcherRule.dispatcher)
         val backupHandler = mock<BackupHandler>()
@@ -469,12 +543,17 @@ class SettingsDetailViewModelTest {
             on { getAvailableCalendars() } doReturn availableCalendars
         }
         calendarEventManagerRef?.value = calendarEventManager
+        val privacyPreferences = mock<PrivacyPreferences> {
+            onBlocking { get() } doReturn savedPrivacySettings
+        }
+        privacyPreferencesRef?.value = privacyPreferences
         return SettingsDetailViewModel(
             preferenceRepository = preferenceRepository,
             calendarEventManager = calendarEventManager,
             backupHandler = backupHandler,
             dispatchers = dispatchers,
-            appVersionProvider = AppVersionProvider
+            appVersionProvider = AppVersionProvider,
+            privacyPreferences = privacyPreferences
         )
     }
 

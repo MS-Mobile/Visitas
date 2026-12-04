@@ -8,6 +8,7 @@ import com.msmobile.visitas.preference.DEFAULT_RETURN_VISIT_DURATION_MILLIS
 import com.msmobile.visitas.preference.PreferenceRepository
 import com.msmobile.visitas.preference.preferredCalendar
 import com.msmobile.visitas.preference.withPreferredCalendar
+import com.msmobile.visitas.privacy.PrivacyPreferences
 import com.msmobile.visitas.util.AppVersionProvider
 import com.msmobile.visitas.util.BackupHandler
 import com.msmobile.visitas.util.CalendarEventManager
@@ -30,7 +31,8 @@ class SettingsDetailViewModel @Inject constructor(
     private val calendarEventManager: CalendarEventManager,
     private val backupHandler: BackupHandler,
     private val dispatchers: DispatcherProvider,
-    private val appVersionProvider: AppVersionProvider
+    private val appVersionProvider: AppVersionProvider,
+    private val privacyPreferences: PrivacyPreferences
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(UiState())
@@ -46,6 +48,9 @@ class SettingsDetailViewModel @Inject constructor(
         when (event) {
             is UiEvent.ViewCreated -> viewCreated()
             is UiEvent.MapEngineSelected -> mapEngineSelected(event.engine)
+            is UiEvent.CrashReportingToggled -> crashReportingToggled(event.enabled)
+            is UiEvent.AddressLookupToggled -> addressLookupToggled(event.enabled)
+            is UiEvent.OnlineMapToggled -> onlineMapToggled(event.enabled)
             is UiEvent.AddVisitsToCalendarToggled -> addVisitsToCalendarToggled(event.enabled)
             is UiEvent.CalendarSelected -> calendarSelected(event.calendar)
             is UiEvent.ReturnVisitDurationSelected -> returnVisitDurationSelected(event.durationMillis)
@@ -71,13 +76,17 @@ class SettingsDetailViewModel @Inject constructor(
     private fun viewCreated() {
         viewModelScope.launch(dispatchers.io) {
             val preference = preferenceRepository.get()
+            val privacy = privacyPreferences.get()
             _uiState.update {
                 it.copy(
                     selectedMapEngine = preference.visitMapEngineOption,
                     addVisitsToCalendar = preference.addVisitsToCalendar,
                     preferredCalendar = preference.preferredCalendar,
                     returnVisitDurationMillis = preference.returnVisitDurationMillis,
-                    bibleStudyDurationMillis = preference.bibleStudyDurationMillis
+                    bibleStudyDurationMillis = preference.bibleStudyDurationMillis,
+                    crashReportingEnabled = privacy.crashReportingEnabled,
+                    addressLookupEnabled = privacy.addressLookupEnabled,
+                    onlineMapEnabled = privacy.onlineMapEnabled
                 )
             }
             loadAvailableCalendars()
@@ -142,6 +151,21 @@ class SettingsDetailViewModel @Inject constructor(
             preferenceRepository.save(preference)
         }
         _uiState.update { it.copy(selectedMapEngine = engine) }
+    }
+
+    private fun crashReportingToggled(enabled: Boolean) {
+        viewModelScope.launch(dispatchers.io) { privacyPreferences.setCrashReportingEnabled(enabled) }
+        _uiState.update { it.copy(crashReportingEnabled = enabled) }
+    }
+
+    private fun addressLookupToggled(enabled: Boolean) {
+        viewModelScope.launch(dispatchers.io) { privacyPreferences.setAddressLookupEnabled(enabled) }
+        _uiState.update { it.copy(addressLookupEnabled = enabled) }
+    }
+
+    private fun onlineMapToggled(enabled: Boolean) {
+        viewModelScope.launch(dispatchers.io) { privacyPreferences.setOnlineMapEnabled(enabled) }
+        _uiState.update { it.copy(onlineMapEnabled = enabled) }
     }
 
     /**
@@ -285,6 +309,9 @@ class SettingsDetailViewModel @Inject constructor(
     sealed class UiEvent {
         data object ViewCreated : UiEvent()
         data class MapEngineSelected(val engine: VisitMapEngineOption) : UiEvent()
+        data class CrashReportingToggled(val enabled: Boolean) : UiEvent()
+        data class AddressLookupToggled(val enabled: Boolean) : UiEvent()
+        data class OnlineMapToggled(val enabled: Boolean) : UiEvent()
         data class AddVisitsToCalendarToggled(val enabled: Boolean) : UiEvent()
         data class CalendarSelected(val calendar: CalendarInfo) : UiEvent()
         data class ReturnVisitDurationSelected(val durationMillis: Long) : UiEvent()
@@ -337,7 +364,10 @@ class SettingsDetailViewModel @Inject constructor(
         val bibleStudyDurationMillis: Long = DEFAULT_BIBLE_STUDY_DURATION_MILLIS,
         val showCalendarRationale: Boolean = false,
         val showCalendarPermissionDialog: Boolean = false,
-        val versionName: String = ""
+        val versionName: String = "",
+        val crashReportingEnabled: Boolean = true,
+        val addressLookupEnabled: Boolean = true,
+        val onlineMapEnabled: Boolean = true
     ) {
         /** The calendar events actually go to — the chosen one, else the best automatic pick. */
         val selectedCalendar: CalendarInfo?
