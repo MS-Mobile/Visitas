@@ -31,4 +31,7 @@ sealed interface AppDestination : NavKey {
 
     @Serializable
     data object Settings : AppDestination
+
+    @Serializable
+    data object PrivacyPolicy : AppDestination
 }

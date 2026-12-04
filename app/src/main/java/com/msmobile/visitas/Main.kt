@@ -27,6 +27,7 @@ import androidx.navigation3.ui.NavDisplay
 import com.msmobile.visitas.conversation.ConversationDetailScreen
 import com.msmobile.visitas.conversation.ConversationListScreen
 import com.msmobile.visitas.navigation.AppDestination
+import com.msmobile.visitas.privacy.PrivacyPolicyScreen
 import com.msmobile.visitas.settings.SettingsScreen
 import com.msmobile.visitas.ui.theme.VisitasTheme
 import com.msmobile.visitas.util.DetailScreenStyle
@@ -209,6 +210,12 @@ private fun appEntryProvider(
         }
         entry<AppDestination.Settings>(metadata = detailMetadata) { key ->
             SettingsScreen(
+                onNavigateUp = onNavigateUp,
+                appScaffoldState = appScaffoldStateHolder.stateFor(key)
+            )
+        }
+        entry<AppDestination.PrivacyPolicy>(metadata = detailMetadata) { key ->
+            PrivacyPolicyScreen(
                 onNavigateUp = onNavigateUp,
                 appScaffoldState = appScaffoldStateHolder.stateFor(key)
             )
