@@ -1,7 +1,7 @@
 # Privacy section — design
 
 **Date:** 2026-12-03
-**Status:** Approved in brainstorming, awaiting spec review
+**Status:** Approved
 
 ## Goal
 
@@ -118,6 +118,9 @@ Parts, in order:
 - A `ModalBottomSheet` (`privacy/PrivacyNoticeSheet`) shown at app level in `Main.kt` whenever
   `hasSeenPrivacyNotice` is `false`. `MainActivityViewModel` holds the state, so it appears
   whichever tab or opened file the app starts on.
+- The value is read asynchronously from Room. `MainActivityViewModel` models it as
+  unknown / seen / unseen and shows the sheet only for **unseen**; while the preference row is
+  still loading it is hidden, so it never flashes up for someone who has already seen it.
 - Title: "Your data stays on your phone". Three points:
   - Visits, householders and notes are stored only on this phone.
   - Crash reports, address lookup and map images use online services, all on by default.
@@ -162,7 +165,8 @@ Unit tests (project conventions: `MainDispatcherRule`, mocks only inside factori
 - `VisitListViewModel` — with the online map off, the map button state is hidden and the map
   cannot open.
 - `HouseholderLocalityBackfill` — skips and does not mark itself done while lookup is off.
-- `MainActivityViewModel` — notice shown when unseen; any dismissal marks it seen.
+- `MainActivityViewModel` — notice hidden while the preference is loading, shown when unseen;
+  any dismissal marks it seen.
 - Sentry gating — a small `CrashReporting` wrapper around `SentryAndroid.init` / `Sentry.close`
   so the start/stop logic is unit-testable.
 
