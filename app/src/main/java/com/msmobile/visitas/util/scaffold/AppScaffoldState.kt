@@ -1,5 +1,7 @@
 package com.msmobile.visitas.util.scaffold
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -12,56 +14,20 @@ import androidx.compose.runtime.setValue
  * content slot. A screen that needs a back arrow, app-bar actions, an overflow item, a detail
  * footer, a FAB or a subtitle publishes them here instead of nesting a Scaffold of its own.
  *
- * There is one per destination, kept by [AppScaffoldStateHolder] (remembered in `Main` and threaded
- * to each screen by the `NavDisplay` entry provider); the scaffold shows the current destination's.
- * Deliberately a plain holder rather than a ViewModel: it carries no logic, has no injected
- * dependencies, and need not survive configuration change, since every screen re-publishes when it
- * re-enters composition. Do not reintroduce a `UiEvent`/`onEvent` reducer over it.
+ * There is one per back-stack entry, kept by [AppScaffoldStateHolder] and handed to each screen
+ * through [LocalAppScaffoldState]; the scaffold shows the top entry's. It lives exactly as long as
+ * the entry, so only that entry's screen ever writes it and nothing needs clearing when the screen
+ * leaves composition. Deliberately a plain holder rather than a ViewModel: it carries no logic, has
+ * no injected dependencies, and need not survive configuration change, since every screen
+ * re-publishes when it re-enters composition. Do not reintroduce a `UiEvent`/`onEvent` reducer
+ * over it.
  *
- * Screens publish from a single `DisposableEffect`:
- *
- * ```
- * val chromeOwner = remember { Any() }
- * DisposableEffect(subtitle) {                       // key on the derived state the chrome captures
- *     appScaffoldState.setUiState(chromeOwner, AppScaffoldState.UiState(...))
- *     onDispose { appScaffoldState.clearUiState(chromeOwner) }
- * }
- * ```
- *
- * Key that effect on whatever derived state the published actions close over, not on `Unit`, or the
- * scaffold keeps stale lambdas — see `VisitDetailScreen`, which keys on its "Draft" subtitle.
+ * Screens publish with [PublishChrome].
  */
 @Stable
 class AppScaffoldState {
+    /** The chrome the scaffold shows while this entry is on top. Set it through [PublishChrome]. */
     var uiState: UiState by mutableStateOf(UiState())
-        private set
-
-    // The token identifies the screen that currently owns the chrome, so a screen
-    // leaving composition only clears chrome it still owns. Without this, the exiting
-    // screen's onDispose (which runs after the entering screen has already published)
-    // would wipe the new screen's chrome.
-    private var currentOwner: Any? = null
-
-    /** Whether a screen has published chrome here and not yet cleared it (it is still composed). */
-    val isOwned: Boolean
-        get() = currentOwner != null
-
-    /** Publishes [uiState] as a whole and records [owner] as the current chrome owner. */
-    fun setUiState(owner: Any, uiState: UiState) {
-        currentOwner = owner
-        this.uiState = uiState
-    }
-
-    /**
-     * Resets the chrome, but only if [owner] still owns it — this guard is what makes set/clear
-     * order-independent across a navigation transition. Do not reduce it to an unconditional clear.
-     */
-    fun clearUiState(owner: Any) {
-        if (currentOwner === owner) {
-            currentOwner = null
-            uiState = UiState()
-        }
-    }
 
     /**
      * The whole of a screen's chrome, published atomically. The five action lists stay distinct
@@ -77,4 +43,27 @@ class AppScaffoldState {
         // screen can set (e.g. to surface a status like "Draft").
         val subtitle: String? = null,
     )
+}
+
+/**
+ * Publishes a screen's chrome to [appScaffoldState] when the screen enters composition, and again
+ * whenever [key] changes.
+ *
+ * Key it on whatever derived state the published actions close over, not on `Unit`, or the scaffold
+ * keeps stale lambdas — see `VisitDetailScreen`, which keys on its "Draft" subtitle.
+ *
+ * Nothing is cleared when the screen leaves composition: the state belongs to the back-stack entry
+ * and is dropped with it, and keeping it means a screen reused mid-transition (popped and pushed
+ * again before its exit animation ends) still has its chrome.
+ */
+@Composable
+fun PublishChrome(
+    appScaffoldState: AppScaffoldState,
+    key: Any? = Unit,
+    uiState: () -> AppScaffoldState.UiState
+) {
+    DisposableEffect(appScaffoldState, key) {
+        appScaffoldState.uiState = uiState()
+        onDispose { }
+    }
 }

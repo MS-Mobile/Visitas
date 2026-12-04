@@ -77,8 +77,13 @@ is shown. Each tab's root is the bottom of its own stack. The shared `appEntryPr
 attaching `ListScreenStyle.metadata(motionScheme)` or `DetailScreenStyle.metadata(motionScheme)` for transitions.
 Transition timing comes from `MaterialTheme.motionScheme`, never hard-coded durations. Screens register no back
 callbacks of their own, so the predictive back gesture reaches `NavDisplay` and animates. Chrome (back arrow, actions,
-FAB, subtitle) is published per destination through `AppScaffoldStateHolder.stateFor(key)`, and the scaffold shows the
-top-of-stack destination's — never a single shared state, since the screen underneath composes during the gesture.
+FAB, subtitle) lives in an `AppScaffoldState` per **back-stack entry**: each tab's `AppScaffoldStateHolder` adds an
+`entryDecorator` (modelled on the ViewModel-store decorator) that provides the entry's state as `LocalAppScaffoldState`
+and drops it in `onPop` — once the entry is off the stack *and* its content has left composition. Entry content passes
+`LocalAppScaffoldState.current` to its screen, which publishes with `PublishChrome` (nothing is cleared on dispose), and
+the scaffold shows the selected tab's top entry's state — never a single shared state, since the screen underneath
+composes during the gesture. Never key chrome by `NavKey`: a screen popped and re-pushed mid-animation is reused and
+does not publish again, so only the entry's own lifetime keeps its back arrow.
 Entries are remembered by
 back-stack contents, so entry content must read changing values through `State` (see `intentState`), not capture
 them. ViewModels are scoped to their back-stack entry by `rememberViewModelStoreNavEntryDecorator`, so screens

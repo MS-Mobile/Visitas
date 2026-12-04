@@ -64,7 +64,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -98,6 +97,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.msmobile.visitas.AppScaffold
 import com.msmobile.visitas.navigation.AppDestination
 import com.msmobile.visitas.util.scaffold.AppScaffoldState
+import com.msmobile.visitas.util.scaffold.PublishChrome
 import com.msmobile.visitas.OnIntentStateHandled
 import com.msmobile.visitas.R
 import com.msmobile.visitas.util.scaffold.TopBarAction
@@ -206,18 +206,12 @@ fun VisitListScreen(
     val topMenuActions = settingsTopMenuActions(
         onNavigateToSettings = { onNavigate(AppDestination.Settings) }
     )
-    val chromeOwner = remember { Any() }
-
-    DisposableEffect(visitListUiState.isOnlineMapEnabled) {
-        appScaffoldState.setUiState(
-            owner = chromeOwner,
-            uiState = AppScaffoldState.UiState(
-                topNavigationActions = topNavigationActions,
-                topBarActions = topBarActions,
-                topMenuActions = topMenuActions
-            )
+    PublishChrome(appScaffoldState, key = visitListUiState.isOnlineMapEnabled) {
+        AppScaffoldState.UiState(
+            topNavigationActions = topNavigationActions,
+            topBarActions = topBarActions,
+            topMenuActions = topMenuActions
         )
-        onDispose { appScaffoldState.clearUiState(chromeOwner) }
     }
 
     VisitListScreenContent(
