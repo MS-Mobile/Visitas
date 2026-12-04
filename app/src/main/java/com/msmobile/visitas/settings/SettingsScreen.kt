@@ -255,8 +255,12 @@ private fun SettingsScreenContent(
 
             Spacer(modifier = Modifier.weight(1f))
 
+            // The weighted spacer collapses to nothing once the content fills the screen, so the
+            // version line keeps its own gap from the last section.
             Text(
-                modifier = Modifier.navigationBarsPadding(),
+                modifier = Modifier
+                    .padding(top = 16.dp)
+                    .navigationBarsPadding(),
                 text = stringResource(R.string.app_version, uiState.versionName),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
