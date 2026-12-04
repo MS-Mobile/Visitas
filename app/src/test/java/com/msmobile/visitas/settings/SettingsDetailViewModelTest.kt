@@ -6,6 +6,8 @@ import com.msmobile.visitas.preference.Preference
 import com.msmobile.visitas.preference.PreferenceRepository
 import com.msmobile.visitas.preference.preferredCalendar
 import com.msmobile.visitas.preference.withPreferredCalendar
+import com.msmobile.visitas.privacy.DataCounts
+import com.msmobile.visitas.privacy.DeleteAllDataUseCase
 import com.msmobile.visitas.privacy.PrivacyPreferences
 import com.msmobile.visitas.privacy.PrivacySettings
 import com.msmobile.visitas.util.AppVersionProvider
@@ -227,7 +229,8 @@ class SettingsDetailViewModelTest {
             backupHandler = mock(),
             dispatchers = DispatcherProvider(io = testDispatcher),
             appVersionProvider = AppVersionProvider,
-            privacyPreferences = mock()
+            privacyPreferences = mock(),
+            deleteAllData = mock()
         )
 
         viewModel.onEvent(SettingsDetailViewModel.UiEvent.CalendarPermissionGranted)
@@ -507,6 +510,60 @@ class SettingsDetailViewModelTest {
         assertFalse(viewModel.uiState.value.onlineMapEnabled)
     }
 
+    @Test
+    fun `DeleteAllDataClicked asks for confirmation with the counts`() {
+        // Arrange
+        val viewModel = createViewModel(dataCounts = DataCounts(visits = 4, householders = 3, conversations = 2))
+
+        // Act
+        viewModel.onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataClicked)
+
+        // Assert
+        assertEquals(
+            SettingsDetailViewModel.DeleteAllDataState.Confirming(DataCounts(4, 3, 2)),
+            viewModel.uiState.value.deleteAllDataState
+        )
+    }
+
+    @Test
+    fun `DeleteAllDataConfirmed ends in Deleted on success`() {
+        // Arrange
+        val viewModel = createViewModel()
+        viewModel.onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataClicked)
+
+        // Act
+        viewModel.onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataConfirmed)
+
+        // Assert
+        assertEquals(SettingsDetailViewModel.DeleteAllDataState.Deleted, viewModel.uiState.value.deleteAllDataState)
+    }
+
+    @Test
+    fun `DeleteAllDataConfirmed ends in Failed when deletion fails`() {
+        // Arrange
+        val viewModel = createViewModel(deleteResult = Result.failure(IllegalStateException("db")))
+        viewModel.onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataClicked)
+
+        // Act
+        viewModel.onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataConfirmed)
+
+        // Assert
+        assertEquals(SettingsDetailViewModel.DeleteAllDataState.Failed, viewModel.uiState.value.deleteAllDataState)
+    }
+
+    @Test
+    fun `DeleteAllDataDismissed closes the confirmation`() {
+        // Arrange
+        val viewModel = createViewModel()
+        viewModel.onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataClicked)
+
+        // Act
+        viewModel.onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataDismissed)
+
+        // Assert
+        assertEquals(SettingsDetailViewModel.DeleteAllDataState.Hidden, viewModel.uiState.value.deleteAllDataState)
+    }
+
     private fun createViewModel(
         savedMapEngine: VisitMapEngineOption = VisitMapEngineOption.MapLibre,
         savedAddVisitsToCalendar: Boolean = false,
@@ -523,7 +580,9 @@ class SettingsDetailViewModelTest {
             onlineMapEnabled = true,
             hasSeenPrivacyNotice = true
         ),
-        privacyPreferencesRef: MockReferenceHolder<PrivacyPreferences>? = null
+        privacyPreferencesRef: MockReferenceHolder<PrivacyPreferences>? = null,
+        dataCounts: DataCounts = DataCounts(0, 0, 0),
+        deleteResult: Result<Unit> = Result.success(Unit)
     ): SettingsDetailViewModel {
         val dispatchers = DispatcherProvider(io = mainDispatcherRule.dispatcher)
         val backupHandler = mock<BackupHandler>()
@@ -547,13 +606,18 @@ class SettingsDetailViewModelTest {
             onBlocking { get() } doReturn savedPrivacySettings
         }
         privacyPreferencesRef?.value = privacyPreferences
+        val deleteAllData = mock<DeleteAllDataUseCase> {
+            onBlocking { counts() } doReturn dataCounts
+            onBlocking { invoke() } doReturn deleteResult
+        }
         return SettingsDetailViewModel(
             preferenceRepository = preferenceRepository,
             calendarEventManager = calendarEventManager,
             backupHandler = backupHandler,
             dispatchers = dispatchers,
             appVersionProvider = AppVersionProvider,
-            privacyPreferences = privacyPreferences
+            privacyPreferences = privacyPreferences,
+            deleteAllData = deleteAllData
         )
     }
 

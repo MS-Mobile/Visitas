@@ -8,6 +8,8 @@ import com.msmobile.visitas.preference.DEFAULT_RETURN_VISIT_DURATION_MILLIS
 import com.msmobile.visitas.preference.PreferenceRepository
 import com.msmobile.visitas.preference.preferredCalendar
 import com.msmobile.visitas.preference.withPreferredCalendar
+import com.msmobile.visitas.privacy.DataCounts
+import com.msmobile.visitas.privacy.DeleteAllDataUseCase
 import com.msmobile.visitas.privacy.PrivacyPreferences
 import com.msmobile.visitas.util.AppVersionProvider
 import com.msmobile.visitas.util.BackupHandler
@@ -32,7 +34,8 @@ class SettingsDetailViewModel @Inject constructor(
     private val backupHandler: BackupHandler,
     private val dispatchers: DispatcherProvider,
     private val appVersionProvider: AppVersionProvider,
-    private val privacyPreferences: PrivacyPreferences
+    private val privacyPreferences: PrivacyPreferences,
+    private val deleteAllData: DeleteAllDataUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(UiState())
@@ -51,6 +54,10 @@ class SettingsDetailViewModel @Inject constructor(
             is UiEvent.CrashReportingToggled -> crashReportingToggled(event.enabled)
             is UiEvent.AddressLookupToggled -> addressLookupToggled(event.enabled)
             is UiEvent.OnlineMapToggled -> onlineMapToggled(event.enabled)
+            is UiEvent.DeleteAllDataClicked -> deleteAllDataClicked()
+            is UiEvent.DeleteAllDataConfirmed -> deleteAllDataConfirmed()
+            is UiEvent.DeleteAllDataDismissed,
+            is UiEvent.DeleteAllDataResultAcknowledged -> deleteAllDataStateCleared()
             is UiEvent.AddVisitsToCalendarToggled -> addVisitsToCalendarToggled(event.enabled)
             is UiEvent.CalendarSelected -> calendarSelected(event.calendar)
             is UiEvent.ReturnVisitDurationSelected -> returnVisitDurationSelected(event.durationMillis)
@@ -166,6 +173,33 @@ class SettingsDetailViewModel @Inject constructor(
     private fun onlineMapToggled(enabled: Boolean) {
         viewModelScope.launch(dispatchers.io) { privacyPreferences.setOnlineMapEnabled(enabled) }
         _uiState.update { it.copy(onlineMapEnabled = enabled) }
+    }
+
+    private fun deleteAllDataClicked() {
+        viewModelScope.launch(dispatchers.io) {
+            val counts = deleteAllData.counts()
+            _uiState.update { it.copy(deleteAllDataState = DeleteAllDataState.Confirming(counts)) }
+        }
+    }
+
+    private fun deleteAllDataConfirmed() {
+        _uiState.update { it.copy(deleteAllDataState = DeleteAllDataState.Deleting) }
+        viewModelScope.launch(dispatchers.io) {
+            val result = deleteAllData()
+            _uiState.update {
+                it.copy(
+                    deleteAllDataState = if (result.isSuccess) {
+                        DeleteAllDataState.Deleted
+                    } else {
+                        DeleteAllDataState.Failed
+                    }
+                )
+            }
+        }
+    }
+
+    private fun deleteAllDataStateCleared() {
+        _uiState.update { it.copy(deleteAllDataState = DeleteAllDataState.Hidden) }
     }
 
     /**
@@ -312,6 +346,10 @@ class SettingsDetailViewModel @Inject constructor(
         data class CrashReportingToggled(val enabled: Boolean) : UiEvent()
         data class AddressLookupToggled(val enabled: Boolean) : UiEvent()
         data class OnlineMapToggled(val enabled: Boolean) : UiEvent()
+        data object DeleteAllDataClicked : UiEvent()
+        data object DeleteAllDataConfirmed : UiEvent()
+        data object DeleteAllDataDismissed : UiEvent()
+        data object DeleteAllDataResultAcknowledged : UiEvent()
         data class AddVisitsToCalendarToggled(val enabled: Boolean) : UiEvent()
         data class CalendarSelected(val calendar: CalendarInfo) : UiEvent()
         data class ReturnVisitDurationSelected(val durationMillis: Long) : UiEvent()
@@ -352,6 +390,14 @@ class SettingsDetailViewModel @Inject constructor(
         data class RestoreFailure(val message: String) : BackupResult()
     }
 
+    sealed class DeleteAllDataState {
+        data object Hidden : DeleteAllDataState()
+        data class Confirming(val counts: DataCounts) : DeleteAllDataState()
+        data object Deleting : DeleteAllDataState()
+        data object Deleted : DeleteAllDataState()
+        data object Failed : DeleteAllDataState()
+    }
+
     data class UiState(
         val isLoading: Boolean = false,
         val backupResult: BackupResult? = null,
@@ -367,7 +413,8 @@ class SettingsDetailViewModel @Inject constructor(
         val versionName: String = "",
         val crashReportingEnabled: Boolean = true,
         val addressLookupEnabled: Boolean = true,
-        val onlineMapEnabled: Boolean = true
+        val onlineMapEnabled: Boolean = true,
+        val deleteAllDataState: DeleteAllDataState = DeleteAllDataState.Hidden
     ) {
         /** The calendar events actually go to — the chosen one, else the best automatic pick. */
         val selectedCalendar: CalendarInfo?
