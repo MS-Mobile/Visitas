@@ -24,6 +24,7 @@ class VisitasApp : Application(), AppFunctionConfiguration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        // First, before anything opens the database: a crash in a Room migration must be reported.
         crashReporting.start()
         householderLocalityBackfill.start()
     }

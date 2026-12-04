@@ -13,21 +13,34 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Keeps Sentry running only while the user allows crash reporting. Sentry starts after the
- * preference is first read, so a crash in that first moment of startup is not reported.
+ * Keeps Sentry running only while the user allows crash reporting.
+ *
+ * The switch lives in the database, but opening the database runs Room's migrations, and a crash
+ * there must be reported too. So [start] first reads [CrashReportingMirror], a copy kept outside the
+ * database, and starts Sentry right away if it allows; then it follows the database value, copying
+ * it into the mirror and starting or stopping Sentry when it differs from what was applied.
  */
 @Singleton
 class CrashReporting @Inject constructor(
     private val privacyPreferences: PrivacyPreferences,
     private val sentryController: SentryController,
+    private val mirror: CrashReportingMirror,
     private val dispatchers: DispatcherProvider,
     @param:ApplicationScope private val scope: CoroutineScope
 ) {
+    /** Call on the main thread before anything touches the database. */
     fun start(): Job {
+        val startedFromMirror = mirror.isEnabled()
+        if (startedFromMirror) sentryController.start()
+        var applied: Boolean? = if (startedFromMirror) true else null
+
         return privacyPreferences.settings
             .map { it.crashReportingEnabled }
             .distinctUntilChanged()
             .onEach { enabled ->
+                mirror.setEnabled(enabled)
+                if (enabled == applied) return@onEach
+                applied = enabled
                 if (enabled) {
                     withContext(dispatchers.main) { sentryController.start() }
                 } else {
