@@ -64,9 +64,12 @@ class HouseholderLocalityBackfill @Inject constructor(
             if (!privacyPreferences.get().addressLookupEnabled) return
             if (!addressProvider.isGeocoderAvailable()) return
             var anyLookupFailed = false
-            householderDao.listMissingLocality().forEach { householder ->
-                val latitude = householder.addressLatitude ?: return@forEach
-                val longitude = householder.addressLongitude ?: return@forEach
+            for (householder in householderDao.listMissingLocality()) {
+                val latitude = householder.addressLatitude ?: continue
+                val longitude = householder.addressLongitude ?: continue
+                // Checked again before every lookup: switching address lookup off mid-run stops
+                // the run at once, and leaving the flag unset lets a later run finish the rest.
+                if (!privacyPreferences.get().addressLookupEnabled) return
                 when (val lookup = addressProvider.lookupLocality(latitude, longitude)) {
                     is LocalityLookup.Found -> householderDao.fillLocality(
                         id = householder.id,
