@@ -25,8 +25,17 @@ class AppScaffoldStateHolder {
         return states.getOrPut(destination) { AppScaffoldState() }
     }
 
-    /** Drops the states of destinations no longer on any back stack, so the map stays bounded. */
+    /**
+     * Drops the states of destinations no longer on any back stack, so the map stays bounded.
+     *
+     * A popped destination's state is kept while its screen still owns it, i.e. until the screen
+     * leaves composition at the end of its exit animation. If the destination is pushed again before
+     * then, the leaving screen is reused and publishes nothing new, so a fresh state would leave it
+     * without its back arrow and actions. A state kept this way is dropped on a later call, once
+     * its screen has cleared it.
+     */
     fun retainOnly(destinations: Collection<NavKey>) {
-        states.keys.retainAll(destinations.toSet())
+        val keep = destinations.toSet()
+        states.entries.removeAll { (destination, state) -> destination !in keep && !state.isOwned }
     }
 }

@@ -42,6 +42,10 @@ class AppScaffoldState {
     // would wipe the new screen's chrome.
     private var currentOwner: Any? = null
 
+    /** Whether a screen has published chrome here and not yet cleared it (it is still composed). */
+    val isOwned: Boolean
+        get() = currentOwner != null
+
     /** Publishes [uiState] as a whole and records [owner] as the current chrome owner. */
     fun setUiState(owner: Any, uiState: UiState) {
         currentOwner = owner

@@ -1,0 +1,453 @@
+package com.msmobile.visitas.settings
+
+import com.msmobile.visitas.preference.DEFAULT_BIBLE_STUDY_DURATION_MILLIS
+import com.msmobile.visitas.preference.DEFAULT_RETURN_VISIT_DURATION_MILLIS
+import com.msmobile.visitas.preference.Preference
+import com.msmobile.visitas.preference.PreferenceRepository
+import com.msmobile.visitas.preference.preferredCalendar
+import com.msmobile.visitas.preference.withPreferredCalendar
+import com.msmobile.visitas.util.CalendarEventManager
+import com.msmobile.visitas.util.CalendarIdentity
+import com.msmobile.visitas.util.CalendarInfo
+import com.msmobile.visitas.util.DispatcherProvider
+import com.msmobile.visitas.util.MainDispatcherRule
+import com.msmobile.visitas.util.MockReferenceHolder
+import com.msmobile.visitas.util.identity
+import com.msmobile.visitas.visit.VisitListDateFilterOption
+import com.msmobile.visitas.visit.VisitListDistanceFilterOption
+import junit.framework.TestCase.assertEquals
+import junit.framework.TestCase.assertFalse
+import junit.framework.TestCase.assertNull
+import junit.framework.TestCase.assertTrue
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.StandardTestDispatcher
+import org.junit.Rule
+import org.junit.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verifyBlocking
+
+class CalendarSettingsViewModelTest {
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    @Test
+    fun `onEvent with ViewCreated loads add visits to calendar from saved preference`() {
+        val viewModel = createViewModel(savedAddVisitsToCalendar = true)
+
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.ViewCreated)
+
+        assertTrue(viewModel.uiState.value.addVisitsToCalendar)
+    }
+
+    @Test
+    fun `onEvent with AddVisitsToCalendarToggled enabled and permission granted enables setting`() {
+        val viewModel = createViewModel(hasCalendarPermission = true)
+
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.AddVisitsToCalendarToggled(enabled = true))
+
+        assertTrue(viewModel.uiState.value.addVisitsToCalendar)
+        assertFalse(viewModel.uiState.value.showCalendarRationale)
+    }
+
+    @Test
+    fun `onEvent with AddVisitsToCalendarToggled enabled and permission granted saves preference`() {
+        val savedPreferenceRef = MockReferenceHolder<Preference>()
+        val viewModel = createViewModel(
+            hasCalendarPermission = true,
+            savedPreferenceRef = savedPreferenceRef
+        )
+
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.AddVisitsToCalendarToggled(enabled = true))
+
+        assertTrue(requireNotNull(savedPreferenceRef.value).run { addVisitsToCalendar })
+    }
+
+    @Test
+    fun `onEvent with AddVisitsToCalendarToggled enabled without permission shows rationale`() {
+        val viewModel = createViewModel(hasCalendarPermission = false)
+
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.AddVisitsToCalendarToggled(enabled = true))
+
+        assertTrue(viewModel.uiState.value.showCalendarRationale)
+        assertFalse(viewModel.uiState.value.addVisitsToCalendar)
+    }
+
+    @Test
+    fun `onEvent with AddVisitsToCalendarToggled enabled without permission does not save preference`() {
+        val savedPreferenceRef = MockReferenceHolder<Preference>()
+        val viewModel = createViewModel(
+            hasCalendarPermission = false,
+            savedPreferenceRef = savedPreferenceRef
+        )
+
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.AddVisitsToCalendarToggled(enabled = true))
+
+        assertNull(savedPreferenceRef.value)
+    }
+
+    @Test
+    fun `onEvent with AddVisitsToCalendarToggled disabled saves preference without permission check`() {
+        val savedPreferenceRef = MockReferenceHolder<Preference>()
+        val viewModel = createViewModel(
+            savedAddVisitsToCalendar = true,
+            hasCalendarPermission = false,
+            savedPreferenceRef = savedPreferenceRef
+        )
+
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.AddVisitsToCalendarToggled(enabled = false))
+
+        assertFalse(viewModel.uiState.value.addVisitsToCalendar)
+        assertFalse(viewModel.uiState.value.showCalendarRationale)
+        assertTrue(requireNotNull(savedPreferenceRef.value).run { !addVisitsToCalendar })
+    }
+
+    @Test
+    fun `onEvent with CalendarRationaleAccepted requests the permission`() {
+        val viewModel = createViewModel(hasCalendarPermission = false)
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.AddVisitsToCalendarToggled(enabled = true))
+
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.CalendarRationaleAccepted)
+
+        assertFalse(viewModel.uiState.value.showCalendarRationale)
+        assertTrue(viewModel.uiState.value.showCalendarPermissionDialog)
+    }
+
+    @Test
+    fun `onEvent with CalendarRationaleDismissed leaves the setting off`() {
+        val viewModel = createViewModel(hasCalendarPermission = false)
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.AddVisitsToCalendarToggled(enabled = true))
+
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.CalendarRationaleDismissed)
+
+        assertFalse(viewModel.uiState.value.showCalendarRationale)
+        assertFalse(viewModel.uiState.value.showCalendarPermissionDialog)
+        assertFalse(viewModel.uiState.value.addVisitsToCalendar)
+    }
+
+    @Test
+    fun `onEvent with CalendarPermissionGranted enables the setting`() {
+        val viewModel = createViewModel(hasCalendarPermission = false)
+
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.CalendarPermissionGranted)
+
+        assertTrue(viewModel.uiState.value.addVisitsToCalendar)
+        assertFalse(viewModel.uiState.value.showCalendarPermissionDialog)
+    }
+
+    @Test
+    fun `onEvent with CalendarPermissionDenied leaves the setting off`() {
+        val savedPreferenceRef = MockReferenceHolder<Preference>()
+        val viewModel = createViewModel(
+            hasCalendarPermission = false,
+            savedPreferenceRef = savedPreferenceRef
+        )
+
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.CalendarPermissionDenied)
+
+        assertFalse(viewModel.uiState.value.addVisitsToCalendar)
+        assertFalse(viewModel.uiState.value.showCalendarPermissionDialog)
+        assertNull(savedPreferenceRef.value)
+    }
+
+    @Test
+    fun `onEvent with CalendarPermissionGranted does not let the calendar load revert the setting`() {
+        // Regression test for a race: enabling the setting and loading the calendar list each did an
+        // independent read-modify-write of the same preference row, from two separate coroutines.
+        // StandardTestDispatcher lets their reads interleave before either write lands, the
+        // way real Room I/O on Dispatchers.IO can; UnconfinedTestDispatcher (used by
+        // mainDispatcherRule elsewhere in this file) runs everything eagerly to completion and
+        // cannot reproduce it. So this test builds its own dispatcher and a small stateful fake
+        // repository instead of going through createViewModel.
+        val testDispatcher = StandardTestDispatcher()
+        var stored = Preference(
+            visitListDateFilterOption = VisitListDateFilterOption.All,
+            visitListDistanceFilterOption = VisitListDistanceFilterOption.All,
+            addVisitsToCalendar = false
+        ).withPreferredCalendar(MINISTRY_CALENDAR.identity) // stale: not in availableCalendars below
+        val preferenceRepository = mock<PreferenceRepository> {
+            on { get() } doSuspendableAnswer {
+                // Snapshot before suspending, like a real query racing a concurrent write.
+                val snapshot = stored
+                delay(1)
+                snapshot
+            }
+            on { update(any()) } doSuspendableAnswer { invocation ->
+                // Same snapshot-then-suspend read as get(), so an unserialized caller would race.
+                val snapshot = stored
+                delay(1)
+                stored = invocation.getArgument<(Preference) -> Preference>(0)(snapshot)
+            }
+        }
+        val calendarEventManager = mock<CalendarEventManager> {
+            on { hasCalendarPermission() } doReturn true
+            on { getAvailableCalendars() } doReturn listOf(PERSONAL_CALENDAR)
+        }
+        val viewModel = CalendarSettingsViewModel(
+            preferenceRepository = preferenceRepository,
+            calendarEventManager = calendarEventManager,
+            dispatchers = DispatcherProvider(io = testDispatcher)
+        )
+
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.CalendarPermissionGranted)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertTrue(
+            "addVisitsToCalendar was reverted by a losing, stale write from loadAvailableCalendars",
+            stored.addVisitsToCalendar
+        )
+    }
+
+    @Test
+    fun `onEvent with ViewCreated loads the available calendars when permission is granted`() {
+        val viewModel = createViewModel(
+            hasCalendarPermission = true,
+            availableCalendars = listOf(PERSONAL_CALENDAR, MINISTRY_CALENDAR)
+        )
+
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.ViewCreated)
+
+        assertEquals(
+            listOf(PERSONAL_CALENDAR, MINISTRY_CALENDAR),
+            viewModel.uiState.value.availableCalendars
+        )
+    }
+
+    @Test
+    fun `onEvent with ViewCreated does not query calendars without permission`() {
+        val calendarEventManagerRef = MockReferenceHolder<CalendarEventManager>()
+        val viewModel = createViewModel(
+            hasCalendarPermission = false,
+            availableCalendars = listOf(PERSONAL_CALENDAR),
+            calendarEventManagerRef = calendarEventManagerRef
+        )
+
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.ViewCreated)
+
+        assertTrue(viewModel.uiState.value.availableCalendars.isEmpty())
+        verifyBlocking(requireNotNull(calendarEventManagerRef.value), never()) {
+            getAvailableCalendars()
+        }
+    }
+
+    @Test
+    fun `onEvent with ViewCreated keeps a chosen calendar that is still available`() {
+        val savedPreferenceRef = MockReferenceHolder<Preference>()
+        val viewModel = createViewModel(
+            savedPreferredCalendar = MINISTRY_CALENDAR.identity,
+            availableCalendars = listOf(PERSONAL_CALENDAR, MINISTRY_CALENDAR),
+            savedPreferenceRef = savedPreferenceRef
+        )
+
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.ViewCreated)
+
+        assertEquals(MINISTRY_CALENDAR.identity, viewModel.uiState.value.preferredCalendar)
+        assertNull(savedPreferenceRef.value)
+    }
+
+    @Test
+    fun `onEvent with ViewCreated excludes calendars whose provider omits part of their identity`() {
+        val unidentifiable = PERSONAL_CALENDAR.copy(id = 3L, accountName = null)
+        val viewModel = createViewModel(
+            availableCalendars = listOf(PERSONAL_CALENDAR, unidentifiable)
+        )
+
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.ViewCreated)
+
+        assertEquals(listOf(PERSONAL_CALENDAR), viewModel.uiState.value.availableCalendars)
+    }
+
+    @Test
+    fun `onEvent with CalendarPermissionGranted clears a chosen calendar that no longer exists`() {
+        val savedPreferenceRef = MockReferenceHolder<Preference>()
+        val viewModel = createViewModel(
+            hasCalendarPermission = true,
+            savedPreferredCalendar = MINISTRY_CALENDAR.identity,
+            availableCalendars = listOf(PERSONAL_CALENDAR),
+            savedPreferenceRef = savedPreferenceRef
+        )
+
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.CalendarPermissionGranted)
+
+        assertNull(viewModel.uiState.value.preferredCalendar)
+        assertTrue(requireNotNull(savedPreferenceRef.value).run { preferredCalendar == null })
+    }
+
+    @Test
+    fun `onEvent with ViewCreated clears a chosen calendar that no longer exists`() {
+        val savedPreferenceRef = MockReferenceHolder<Preference>()
+        val viewModel = createViewModel(
+            savedPreferredCalendar = MINISTRY_CALENDAR.identity,
+            availableCalendars = listOf(PERSONAL_CALENDAR),
+            savedPreferenceRef = savedPreferenceRef
+        )
+
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.ViewCreated)
+
+        assertNull(viewModel.uiState.value.preferredCalendar)
+        assertTrue(requireNotNull(savedPreferenceRef.value).run { preferredCalendar == null })
+    }
+
+    @Test
+    fun `onEvent with CalendarSelected updates state to the selected calendar`() {
+        val viewModel = createViewModel(
+            availableCalendars = listOf(PERSONAL_CALENDAR, MINISTRY_CALENDAR)
+        )
+
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.CalendarSelected(MINISTRY_CALENDAR))
+
+        assertEquals(MINISTRY_CALENDAR.identity, viewModel.uiState.value.preferredCalendar)
+    }
+
+    @Test
+    fun `onEvent with CalendarSelected saves the preference`() {
+        val savedPreferenceRef = MockReferenceHolder<Preference>()
+        val viewModel = createViewModel(
+            availableCalendars = listOf(PERSONAL_CALENDAR, MINISTRY_CALENDAR),
+            savedPreferenceRef = savedPreferenceRef
+        )
+
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.CalendarSelected(MINISTRY_CALENDAR))
+
+        assertTrue(requireNotNull(savedPreferenceRef.value).run { preferredCalendar == MINISTRY_CALENDAR.identity })
+    }
+
+    @Test
+    fun `onEvent with CalendarPermissionGranted loads the available calendars`() {
+        val viewModel = createViewModel(
+            hasCalendarPermission = true,
+            availableCalendars = listOf(PERSONAL_CALENDAR, MINISTRY_CALENDAR)
+        )
+
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.CalendarPermissionGranted)
+
+        assertEquals(
+            listOf(PERSONAL_CALENDAR, MINISTRY_CALENDAR),
+            viewModel.uiState.value.availableCalendars
+        )
+    }
+
+    @Test
+    fun `onEvent with ViewCreated loads event durations from saved preference`() {
+        val viewModel = createViewModel(
+            savedReturnVisitDurationMillis = FORTY_FIVE_MINUTES_MILLIS,
+            savedBibleStudyDurationMillis = NINETY_MINUTES_MILLIS
+        )
+
+        viewModel.onEvent(CalendarSettingsViewModel.UiEvent.ViewCreated)
+
+        assertEquals(FORTY_FIVE_MINUTES_MILLIS, viewModel.uiState.value.returnVisitDurationMillis)
+        assertEquals(NINETY_MINUTES_MILLIS, viewModel.uiState.value.bibleStudyDurationMillis)
+    }
+
+    @Test
+    fun `onEvent with ReturnVisitDurationSelected updates state to selected duration`() {
+        val viewModel = createViewModel()
+
+        viewModel.onEvent(
+            CalendarSettingsViewModel.UiEvent.ReturnVisitDurationSelected(FORTY_FIVE_MINUTES_MILLIS)
+        )
+
+        assertEquals(FORTY_FIVE_MINUTES_MILLIS, viewModel.uiState.value.returnVisitDurationMillis)
+    }
+
+    @Test
+    fun `onEvent with ReturnVisitDurationSelected saves only the return visit duration`() {
+        val savedPreferenceRef = MockReferenceHolder<Preference>()
+        val viewModel = createViewModel(savedPreferenceRef = savedPreferenceRef)
+
+        viewModel.onEvent(
+            CalendarSettingsViewModel.UiEvent.ReturnVisitDurationSelected(FORTY_FIVE_MINUTES_MILLIS)
+        )
+
+        assertTrue(requireNotNull(savedPreferenceRef.value).run { returnVisitDurationMillis == FORTY_FIVE_MINUTES_MILLIS && bibleStudyDurationMillis == DEFAULT_BIBLE_STUDY_DURATION_MILLIS })
+    }
+
+    @Test
+    fun `onEvent with BibleStudyDurationSelected updates state to selected duration`() {
+        val viewModel = createViewModel()
+
+        viewModel.onEvent(
+            CalendarSettingsViewModel.UiEvent.BibleStudyDurationSelected(NINETY_MINUTES_MILLIS)
+        )
+
+        assertEquals(NINETY_MINUTES_MILLIS, viewModel.uiState.value.bibleStudyDurationMillis)
+    }
+
+    @Test
+    fun `onEvent with BibleStudyDurationSelected saves only the bible study duration`() {
+        val savedPreferenceRef = MockReferenceHolder<Preference>()
+        val viewModel = createViewModel(savedPreferenceRef = savedPreferenceRef)
+
+        viewModel.onEvent(
+            CalendarSettingsViewModel.UiEvent.BibleStudyDurationSelected(NINETY_MINUTES_MILLIS)
+        )
+
+        assertTrue(requireNotNull(savedPreferenceRef.value).run { bibleStudyDurationMillis == NINETY_MINUTES_MILLIS && returnVisitDurationMillis == DEFAULT_RETURN_VISIT_DURATION_MILLIS })
+    }
+
+    private fun createViewModel(
+        savedAddVisitsToCalendar: Boolean = false,
+        savedReturnVisitDurationMillis: Long = DEFAULT_RETURN_VISIT_DURATION_MILLIS,
+        savedBibleStudyDurationMillis: Long = DEFAULT_BIBLE_STUDY_DURATION_MILLIS,
+        savedPreferredCalendar: CalendarIdentity? = null,
+        availableCalendars: List<CalendarInfo> = emptyList(),
+        hasCalendarPermission: Boolean = true,
+        savedPreferenceRef: MockReferenceHolder<Preference>? = null,
+        calendarEventManagerRef: MockReferenceHolder<CalendarEventManager>? = null
+    ): CalendarSettingsViewModel {
+        val dispatchers = DispatcherProvider(io = mainDispatcherRule.dispatcher)
+        // Stateful: each update applies to the row the previous one left, like the real repository.
+        var storedPreference = Preference(
+            visitListDateFilterOption = VisitListDateFilterOption.All,
+            visitListDistanceFilterOption = VisitListDistanceFilterOption.All,
+            addVisitsToCalendar = savedAddVisitsToCalendar,
+            returnVisitDurationMillis = savedReturnVisitDurationMillis,
+            bibleStudyDurationMillis = savedBibleStudyDurationMillis
+        ).withPreferredCalendar(savedPreferredCalendar)
+        val preferenceRepository = mock<PreferenceRepository> {
+            on { get() } doSuspendableAnswer { storedPreference }
+            on { update(any()) } doSuspendableAnswer { invocation ->
+                storedPreference = invocation.getArgument<(Preference) -> Preference>(0)(storedPreference)
+                savedPreferenceRef?.value = storedPreference
+            }
+        }
+        val calendarEventManager = mock<CalendarEventManager> {
+            on { hasCalendarPermission() } doReturn hasCalendarPermission
+            on { getAvailableCalendars() } doReturn availableCalendars
+        }
+        calendarEventManagerRef?.value = calendarEventManager
+        return CalendarSettingsViewModel(
+            preferenceRepository = preferenceRepository,
+            calendarEventManager = calendarEventManager,
+            dispatchers = dispatchers
+        )
+    }
+
+    private companion object {
+        const val FORTY_FIVE_MINUTES_MILLIS = 2_700_000L
+        const val NINETY_MINUTES_MILLIS = 5_400_000L
+
+        val PERSONAL_CALENDAR = CalendarInfo(
+            id = 1L,
+            displayName = "Personal",
+            accountName = "user@gmail.com",
+            ownerAccount = "user@gmail.com",
+            accountType = "com.google",
+            isPrimary = true,
+            isVisible = true
+        )
+        val MINISTRY_CALENDAR = CalendarInfo(
+            id = 2L,
+            displayName = "Ministry",
+            accountName = "user@gmail.com",
+            ownerAccount = "ministry123@group.calendar.google.com",
+            accountType = "com.google",
+            isPrimary = false,
+            isVisible = true
+        )
+    }
+}

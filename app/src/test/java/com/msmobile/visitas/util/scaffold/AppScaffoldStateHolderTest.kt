@@ -71,4 +71,38 @@ class AppScaffoldStateHolderTest {
         assertSame(listState, holder.stateFor(list))
         assertNotSame(detailState, holder.stateFor(detail))
     }
+
+    @Test
+    fun `destination reopened while its screen is still leaving keeps that screen chrome`() {
+        // Arrange: the screen published its chrome, then was popped. It stays composed (and keeps
+        // owning the chrome) until its exit animation ends, and it does not publish again if the
+        // same destination is pushed back before then.
+        val holder = AppScaffoldStateHolder()
+        val detailOwner = Any()
+        holder.stateFor(detail).setUiState(detailOwner, detailChrome)
+        holder.retainOnly(listOf(list))
+
+        // Act
+        val reopened = holder.stateFor(detail)
+
+        // Assert
+        assertEquals(detailChrome, reopened.uiState)
+    }
+
+    @Test
+    fun `retainOnly drops a popped destination once its screen has cleared its chrome`() {
+        // Arrange
+        val holder = AppScaffoldStateHolder()
+        val detailOwner = Any()
+        val detailState = holder.stateFor(detail)
+        detailState.setUiState(detailOwner, detailChrome)
+        holder.retainOnly(listOf(list))
+
+        // Act
+        detailState.clearUiState(detailOwner)
+        holder.retainOnly(listOf(list))
+
+        // Assert
+        assertNotSame(detailState, holder.stateFor(detail))
+    }
 }

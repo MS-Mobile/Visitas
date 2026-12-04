@@ -28,8 +28,13 @@ import androidx.navigation3.ui.NavDisplay
 import com.msmobile.visitas.conversation.ConversationDetailScreen
 import com.msmobile.visitas.conversation.ConversationListScreen
 import com.msmobile.visitas.navigation.AppDestination
+import com.msmobile.visitas.navigation.isSettings
 import com.msmobile.visitas.privacy.PrivacyNoticeSheet
 import com.msmobile.visitas.privacy.PrivacyPolicyScreen
+import com.msmobile.visitas.settings.BackupSettingsScreen
+import com.msmobile.visitas.settings.CalendarSettingsScreen
+import com.msmobile.visitas.settings.MapSettingsScreen
+import com.msmobile.visitas.settings.PrivacySettingsScreen
 import com.msmobile.visitas.settings.SettingsScreen
 import com.msmobile.visitas.ui.theme.VisitasTheme
 import com.msmobile.visitas.util.DetailScreenStyle
@@ -83,13 +88,16 @@ private fun MainContent(
     // Read inside VisitasTheme, so transitions follow the theme's motion instead of fixed durations.
     val motionScheme = MaterialTheme.motionScheme
     // After Delete all data no screen may stay open on a deleted visit or conversation: saving it
-    // would write the rows back. Settings is kept (with its ViewModel, which lives as long as its key
-    // stays in the stack) so it can confirm the deletion. Driven by the ViewModel rather than by
-    // Settings, so it also happens when the user left Settings (or the tab) while it was deleting.
+    // would write the rows back. The Settings screens are kept (with their ViewModels, which live as
+    // long as their keys stay in the stack) so the Privacy screen can confirm the deletion. Driven by
+    // the ViewModel rather than by Settings, so it also happens when the user left Settings (or the
+    // tab) while it was deleting.
     LaunchedEffect(uiState.backStacksTrimPending) {
         if (!uiState.backStacksTrimPending) return@LaunchedEffect
-        visitsBackStack.removeAll { it != Tab.Visits.root && it != AppDestination.Settings }
-        conversationsBackStack.removeAll { it != Tab.Conversations.root && it != AppDestination.Settings }
+        visitsBackStack.removeAll { it != Tab.Visits.root && !(it as AppDestination).isSettings }
+        conversationsBackStack.removeAll {
+            it != Tab.Conversations.root && !(it as AppDestination).isSettings
+        }
         onEvent(MainActivityViewModel.UiEvent.BackStacksTrimmed)
     }
     val entryProviderFor = { backStack: NavBackStack<NavKey> ->
@@ -237,6 +245,31 @@ private fun appEntryProvider(
         entry<AppDestination.Settings>(metadata = detailMetadata) { key ->
             SettingsScreen(
                 onNavigate = onNavigate,
+                onNavigateUp = onNavigateUp,
+                appScaffoldState = appScaffoldStateHolder.stateFor(key)
+            )
+        }
+        entry<AppDestination.SettingsPrivacy>(metadata = detailMetadata) { key ->
+            PrivacySettingsScreen(
+                onNavigate = onNavigate,
+                onNavigateUp = onNavigateUp,
+                appScaffoldState = appScaffoldStateHolder.stateFor(key)
+            )
+        }
+        entry<AppDestination.SettingsBackup>(metadata = detailMetadata) { key ->
+            BackupSettingsScreen(
+                onNavigateUp = onNavigateUp,
+                appScaffoldState = appScaffoldStateHolder.stateFor(key)
+            )
+        }
+        entry<AppDestination.SettingsMap>(metadata = detailMetadata) { key ->
+            MapSettingsScreen(
+                onNavigateUp = onNavigateUp,
+                appScaffoldState = appScaffoldStateHolder.stateFor(key)
+            )
+        }
+        entry<AppDestination.SettingsCalendar>(metadata = detailMetadata) { key ->
+            CalendarSettingsScreen(
                 onNavigateUp = onNavigateUp,
                 appScaffoldState = appScaffoldStateHolder.stateFor(key)
             )

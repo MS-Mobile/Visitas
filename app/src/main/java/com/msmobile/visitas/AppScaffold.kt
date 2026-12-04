@@ -89,6 +89,10 @@ fun AppScaffold(
         is AppDestination.ConversationDetail -> stringResource(id = R.string.conversations)
 
         is AppDestination.Settings -> stringResource(id = R.string.settings)
+        is AppDestination.SettingsPrivacy -> stringResource(id = R.string.settings_section_privacy)
+        is AppDestination.SettingsBackup -> stringResource(id = R.string.settings_section_backup)
+        is AppDestination.SettingsMap -> stringResource(id = R.string.settings_section_map)
+        is AppDestination.SettingsCalendar -> stringResource(id = R.string.settings_section_calendar)
         is AppDestination.PrivacyPolicy -> stringResource(id = R.string.privacy_policy_title)
     }
     Scaffold(

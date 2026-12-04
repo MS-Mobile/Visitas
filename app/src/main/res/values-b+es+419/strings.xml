@@ -86,8 +86,13 @@
     <string name="nearby_visit">(Cercana)</string>
     <string name="colon">: </string>
     <string name="settings_section_backup">Copia de seguridad</string>
-    <string name="settings_section_map">Configuración del mapa</string>
+    <string name="settings_section_map">Mapa</string>
     <string name="settings_section_calendar">Calendario</string>
+    <string name="settings_privacy_summary">%1$d de %2$d funciones en línea activadas</string>
+    <string name="settings_backup_summary">Crear un archivo de copia de seguridad o restaurar uno</string>
+    <string name="settings_map_summary">Motor de mapa: %1$s</string>
+    <string name="settings_calendar_summary_off">Las visitas no se agregan al calendario</string>
+    <string name="settings_calendar_summary_on">Visitas agregadas a %1$s</string>
     <string name="settings_add_visits_to_calendar">Agregar visitas al calendario</string>
     <string name="add_visit_to_calendar_message">Las visitas se pueden agregar a tu calendario automáticamente.</string>
     <string name="learn_more">Más información</string>

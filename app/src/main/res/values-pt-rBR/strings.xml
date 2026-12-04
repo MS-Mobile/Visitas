@@ -85,8 +85,13 @@
     <string name="nearby_visit">(Perto)</string>
     <string name="colon">: </string>
     <string name="settings_section_backup">Backup</string>
-    <string name="settings_section_map">Configurações do mapa</string>
+    <string name="settings_section_map">Mapa</string>
     <string name="settings_section_calendar">Agenda</string>
+    <string name="settings_privacy_summary">%1$d de %2$d recursos online ativados</string>
+    <string name="settings_backup_summary">Criar um arquivo de backup ou restaurar um</string>
+    <string name="settings_map_summary">Motor de mapa: %1$s</string>
+    <string name="settings_calendar_summary_off">As visitas não são adicionadas à agenda</string>
+    <string name="settings_calendar_summary_on">Visitas adicionadas a %1$s</string>
     <string name="settings_add_visits_to_calendar">Adicionar visitas à agenda</string>
     <string name="add_visit_to_calendar_message">As visitas podem ser adicionadas à sua agenda automaticamente.</string>
     <string name="learn_more">Saiba mais</string>
