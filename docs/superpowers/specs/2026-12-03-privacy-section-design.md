@@ -94,8 +94,8 @@ only on the user's tap. The policy mentions it.
 
 Parts, in order:
 
-1. **Who we are** — MSMOBILE and a contact email (`privacy_contact_email`). The owner provides
-   the address before the implementation PR merges; it is never invented in code.
+1. **Who we are** — MSMOBILE, contact `msmobile.ltda@gmail.com` (string resource
+   `privacy_contact_email`, not translated).
 2. **What stays on your phone** — visits, householders, conversations, notes and coordinates.
    Backups are encrypted files the user creates and shares themselves.
 3. **Location** — precise location, only while the app is open, to capture a visit's location
