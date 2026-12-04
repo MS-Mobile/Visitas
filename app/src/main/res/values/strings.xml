@@ -169,4 +169,45 @@
     <string name="location_active_indicator_nearby_content_description">Your location is being used to show nearby visits.</string>
     <string name="location_active_indicator_map_content_description">Your location is being used to show where you are on the map.</string>
     <string name="location_active_indicator_expand_action">Show what your location is used for</string>
+    <!-- Privacy -->
+    <string name="privacy_contact_email" translatable="false">msmobile.ltda@gmail.com</string>
+    <string name="settings_section_privacy">Privacy</string>
+    <string name="privacy_crash_reporting_title">Crash reporting</string>
+    <string name="privacy_crash_reporting_subtitle">Send crash reports and diagnostics to help fix problems.</string>
+    <string name="privacy_address_lookup_title">Address lookup</string>
+    <string name="privacy_address_lookup_subtitle">Use Google to fill in the address from a location.</string>
+    <string name="privacy_online_map_title">Online map</string>
+    <string name="privacy_online_map_subtitle">Load map images from online map servers.</string>
+    <string name="privacy_policy_title">Privacy policy</string>
+    <string name="delete_all_data">Delete all data</string>
+    <string name="delete_all_data_title">Delete all data?</string>
+    <string name="delete_all_data_message">This deletes from this phone:\n• Visits: %1$d\n• Householders: %2$d\n• Conversations: %3$d\n\nIt can\'t be undone. Backup files you created and crash reports already sent aren\'t affected.</string>
+    <string name="delete_all_data_confirm">Delete</string>
+    <string name="delete_all_data_success">All data deleted</string>
+    <string name="delete_all_data_failure">Couldn\'t delete the data. Nothing was removed.</string>
+    <string name="address_lookup_disabled_message">Location saved. Address lookup is off, so type the address.</string>
+    <string name="privacy_notice_title">Your data stays on your phone</string>
+    <string name="privacy_notice_point_storage">Visits, householders and notes are stored only on this phone.</string>
+    <string name="privacy_notice_point_services">Crash reports, address lookup and map images use online services. All are on by default.</string>
+    <string name="privacy_notice_point_controls">You can turn each of these off in Settings → Privacy.</string>
+    <string name="privacy_notice_got_it">Got it</string>
+    <string name="privacy_notice_open_settings">Privacy settings</string>
+    <string name="privacy_notice_read_policy">Read privacy policy</string>
+    <string name="privacy_policy_last_updated">Last updated: December 3, 2026</string>
+    <string name="privacy_policy_who_heading">Who we are</string>
+    <string name="privacy_policy_who_body">Visitas is published by MSMOBILE. For any privacy question or request, write to %1$s.</string>
+    <string name="privacy_policy_stays_heading">What stays on your phone</string>
+    <string name="privacy_policy_stays_body">Visits, householders, conversations, notes and saved locations are stored only in the app on this phone. We have no server and never receive them. Backups are encrypted files that you create and share yourself.</string>
+    <string name="privacy_policy_location_heading">Location</string>
+    <string name="privacy_policy_location_body">Visitas uses your precise location only while the app is open: to save where a visit takes place, to show visits near you and to draw your route on the map. It never uses your location in the background.</string>
+    <string name="privacy_policy_leaves_heading">What leaves your phone</string>
+    <string name="privacy_policy_leaves_body">Some features use online services. Each one can be turned off in Settings → Privacy.\n• Google receives a location\'s coordinates when address lookup fills in an address.\n• Map image providers (OpenFreeMap, OpenStreetMap and CARTO) see which area of the map you are viewing. They don\'t receive names, notes or your visit list.\n• Sentry receives crash reports and diagnostics, such as the device model and what the app was doing. It never receives screenshots or what is shown on screen.\nWhen you tap the navigation button, the address is sent to the navigation app you choose, such as Google Maps or Uber.\n• If you turn on “Add visits to calendar”, each return visit and Bible study is added to the calendar you pick, with the householder\'s name and the subject. Your calendar app may sync it to your calendar account, such as Google Calendar.\n• If you ask Gemini about your visits, Gemini receives the names and addresses it asks for and handles them under Google\'s terms.</string>
+    <string name="privacy_policy_controls_heading">Your controls</string>
+    <string name="privacy_policy_controls_body">In Settings → Privacy you can turn off crash reporting, address lookup and the online map, and delete all data from this phone at any time. Calendar events are controlled by “Add visits to calendar” in Settings → Calendar.</string>
+    <string name="privacy_policy_people_heading">People you visit</string>
+    <string name="privacy_policy_people_body">The app stores details about other people. Record only what you need for your visits, and delete householders and notes you no longer need.</string>
+    <string name="privacy_policy_rights_heading">Your rights</string>
+    <string name="privacy_policy_rights_body">Under Brazil\'s General Data Protection Law (LGPD) you can access, correct and delete your data. Everything the app stores is on your phone, where you can change or delete it yourself. To ask about crash reports already sent, write to %1$s.</string>
+    <string name="privacy_policy_changes_heading">Changes to this policy</string>
+    <string name="privacy_policy_changes_body">If this policy changes, the app shows the new version here with a new date.</string>
 </resources>
