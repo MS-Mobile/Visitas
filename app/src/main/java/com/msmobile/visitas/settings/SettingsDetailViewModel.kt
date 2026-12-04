@@ -8,6 +8,10 @@ import com.msmobile.visitas.preference.DEFAULT_RETURN_VISIT_DURATION_MILLIS
 import com.msmobile.visitas.preference.PreferenceRepository
 import com.msmobile.visitas.preference.preferredCalendar
 import com.msmobile.visitas.preference.withPreferredCalendar
+import com.msmobile.visitas.privacy.DataCounts
+import com.msmobile.visitas.privacy.DeleteAllDataOutcome
+import com.msmobile.visitas.privacy.DeleteAllDataUseCase
+import com.msmobile.visitas.privacy.PrivacyPreferences
 import com.msmobile.visitas.util.AppVersionProvider
 import com.msmobile.visitas.util.BackupHandler
 import com.msmobile.visitas.util.CalendarEventManager
@@ -18,10 +22,15 @@ import com.msmobile.visitas.util.identity
 import com.msmobile.visitas.util.resolvePreferred
 import com.msmobile.visitas.visit.VisitMapEngineOption
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @HiltViewModel
@@ -30,7 +39,9 @@ class SettingsDetailViewModel @Inject constructor(
     private val calendarEventManager: CalendarEventManager,
     private val backupHandler: BackupHandler,
     private val dispatchers: DispatcherProvider,
-    private val appVersionProvider: AppVersionProvider
+    private val appVersionProvider: AppVersionProvider,
+    private val privacyPreferences: PrivacyPreferences,
+    private val deleteAllData: DeleteAllDataUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(UiState())
@@ -40,12 +51,32 @@ class SettingsDetailViewModel @Inject constructor(
         _uiState.update { state ->
             state.copy(versionName = "${appVersionProvider.getVersionName()}+${appVersionProvider.getVersionCode()}")
         }
+        // Followed rather than read once, so the switches show a restored backup's choices.
+        privacyPreferences.settings
+            .onEach { privacy ->
+                _uiState.update {
+                    it.copy(
+                        crashReportingEnabled = privacy.crashReportingEnabled,
+                        addressLookupEnabled = privacy.addressLookupEnabled,
+                        onlineMapEnabled = privacy.onlineMapEnabled
+                    )
+                }
+            }
+            .flowOn(dispatchers.io)
+            .launchIn(viewModelScope)
     }
 
     fun onEvent(event: UiEvent) {
         when (event) {
             is UiEvent.ViewCreated -> viewCreated()
             is UiEvent.MapEngineSelected -> mapEngineSelected(event.engine)
+            is UiEvent.CrashReportingToggled -> crashReportingToggled(event.enabled)
+            is UiEvent.AddressLookupToggled -> addressLookupToggled(event.enabled)
+            is UiEvent.OnlineMapToggled -> onlineMapToggled(event.enabled)
+            is UiEvent.DeleteAllDataClicked -> deleteAllDataClicked()
+            is UiEvent.DeleteAllDataConfirmed -> deleteAllDataConfirmed()
+            is UiEvent.DeleteAllDataDismissed -> deleteAllDataStateCleared()
+            is UiEvent.DeleteAllDataResultAcknowledged -> deleteAllDataResultAcknowledged()
             is UiEvent.AddVisitsToCalendarToggled -> addVisitsToCalendarToggled(event.enabled)
             is UiEvent.CalendarSelected -> calendarSelected(event.calendar)
             is UiEvent.ReturnVisitDurationSelected -> returnVisitDurationSelected(event.durationMillis)
@@ -98,11 +129,13 @@ class SettingsDetailViewModel @Inject constructor(
         // A calendar whose provider omits part of its identity cannot be remembered across a
         // restart, so offering it would be offering a control that silently does nothing.
         val calendars = calendarEventManager.getAvailableCalendars().filter { it.identity != null }
-        val preference = preferenceRepository.get()
-        val stored = preference.preferredCalendar
+        val stored = preferenceRepository.get().preferredCalendar
         val isStale = stored != null && calendars.none { it.identity == stored }
         if (isStale) {
-            preferenceRepository.save(preference.withPreferredCalendar(null))
+            // Only clear the calendar that was found stale, not one chosen in the meantime.
+            preferenceRepository.update { preference ->
+                if (preference.preferredCalendar == stored) preference.withPreferredCalendar(null) else preference
+            }
         }
         _uiState.update {
             it.copy(
@@ -115,33 +148,92 @@ class SettingsDetailViewModel @Inject constructor(
     private fun calendarSelected(calendar: CalendarInfo) {
         val identity = calendar.identity
         viewModelScope.launch(dispatchers.io) {
-            preferenceRepository.save(preferenceRepository.get().withPreferredCalendar(identity))
+            preferenceRepository.update { it.withPreferredCalendar(identity) }
         }
         _uiState.update { it.copy(preferredCalendar = identity) }
     }
 
     private fun returnVisitDurationSelected(durationMillis: Long) {
         viewModelScope.launch(dispatchers.io) {
-            val preference = preferenceRepository.get().copy(returnVisitDurationMillis = durationMillis)
-            preferenceRepository.save(preference)
+            preferenceRepository.update { it.copy(returnVisitDurationMillis = durationMillis) }
         }
         _uiState.update { it.copy(returnVisitDurationMillis = durationMillis) }
     }
 
     private fun bibleStudyDurationSelected(durationMillis: Long) {
         viewModelScope.launch(dispatchers.io) {
-            val preference = preferenceRepository.get().copy(bibleStudyDurationMillis = durationMillis)
-            preferenceRepository.save(preference)
+            preferenceRepository.update { it.copy(bibleStudyDurationMillis = durationMillis) }
         }
         _uiState.update { it.copy(bibleStudyDurationMillis = durationMillis) }
     }
 
     private fun mapEngineSelected(engine: VisitMapEngineOption) {
         viewModelScope.launch(dispatchers.io) {
-            val preference = preferenceRepository.get().copy(visitMapEngineOption = engine)
-            preferenceRepository.save(preference)
+            preferenceRepository.update { it.copy(visitMapEngineOption = engine) }
         }
         _uiState.update { it.copy(selectedMapEngine = engine) }
+    }
+
+    private fun crashReportingToggled(enabled: Boolean) {
+        viewModelScope.launch(dispatchers.io) { privacyPreferences.setCrashReportingEnabled(enabled) }
+        _uiState.update { it.copy(crashReportingEnabled = enabled) }
+    }
+
+    private fun addressLookupToggled(enabled: Boolean) {
+        viewModelScope.launch(dispatchers.io) { privacyPreferences.setAddressLookupEnabled(enabled) }
+        _uiState.update { it.copy(addressLookupEnabled = enabled) }
+    }
+
+    private fun onlineMapToggled(enabled: Boolean) {
+        viewModelScope.launch(dispatchers.io) { privacyPreferences.setOnlineMapEnabled(enabled) }
+        _uiState.update { it.copy(onlineMapEnabled = enabled) }
+    }
+
+    private fun deleteAllDataClicked() {
+        viewModelScope.launch(dispatchers.io) {
+            val counts = deleteAllData.counts()
+            _uiState.update { it.copy(deleteAllDataState = DeleteAllDataState.Confirming(counts)) }
+        }
+    }
+
+    private fun deleteAllDataConfirmed() {
+        _uiState.update { it.copy(deleteAllDataState = DeleteAllDataState.Deleting) }
+        viewModelScope.launch(dispatchers.io) {
+            // Leaving Settings mid-delete must not cancel it halfway: calendar events would be gone
+            // while the rows they belong to stay.
+            val result = withContext(NonCancellable) { deleteAllData() }
+            val deleteAllDataState = result.fold(
+                onSuccess = { outcome ->
+                    when (outcome) {
+                        DeleteAllDataOutcome.Deleted -> DeleteAllDataState.Deleted
+                        is DeleteAllDataOutcome.DeletedCalendarEventsLeft ->
+                            DeleteAllDataState.DeletedCalendarEventsLeft(outcome.count)
+                    }
+                },
+                onFailure = { DeleteAllDataState.Failed }
+            )
+            _uiState.update { it.copy(deleteAllDataState = deleteAllDataState) }
+        }
+    }
+
+    private fun deleteAllDataStateCleared() {
+        _uiState.update { it.copy(deleteAllDataState = DeleteAllDataState.Hidden) }
+    }
+
+    // Only a shown result is acknowledged: a late acknowledgement must not close a confirmation
+    // (or hide a deletion in progress) that was opened after the result snackbar.
+    private fun deleteAllDataResultAcknowledged() {
+        _uiState.update {
+            when (it.deleteAllDataState) {
+                DeleteAllDataState.Deleted,
+                is DeleteAllDataState.DeletedCalendarEventsLeft,
+                DeleteAllDataState.Failed -> it.copy(deleteAllDataState = DeleteAllDataState.Hidden)
+
+                is DeleteAllDataState.Confirming,
+                DeleteAllDataState.Deleting,
+                DeleteAllDataState.Hidden -> it
+            }
+        }
     }
 
     /**
@@ -204,7 +296,7 @@ class SettingsDetailViewModel @Inject constructor(
     }
 
     private suspend fun persistAddVisitsToCalendar(enabled: Boolean) {
-        preferenceRepository.save(preferenceRepository.get().copy(addVisitsToCalendar = enabled))
+        preferenceRepository.update { it.copy(addVisitsToCalendar = enabled) }
     }
 
     private fun handleCreateBackup(successMessage: String, errorMessage: String) {
@@ -285,6 +377,13 @@ class SettingsDetailViewModel @Inject constructor(
     sealed class UiEvent {
         data object ViewCreated : UiEvent()
         data class MapEngineSelected(val engine: VisitMapEngineOption) : UiEvent()
+        data class CrashReportingToggled(val enabled: Boolean) : UiEvent()
+        data class AddressLookupToggled(val enabled: Boolean) : UiEvent()
+        data class OnlineMapToggled(val enabled: Boolean) : UiEvent()
+        data object DeleteAllDataClicked : UiEvent()
+        data object DeleteAllDataConfirmed : UiEvent()
+        data object DeleteAllDataDismissed : UiEvent()
+        data object DeleteAllDataResultAcknowledged : UiEvent()
         data class AddVisitsToCalendarToggled(val enabled: Boolean) : UiEvent()
         data class CalendarSelected(val calendar: CalendarInfo) : UiEvent()
         data class ReturnVisitDurationSelected(val durationMillis: Long) : UiEvent()
@@ -325,6 +424,15 @@ class SettingsDetailViewModel @Inject constructor(
         data class RestoreFailure(val message: String) : BackupResult()
     }
 
+    sealed class DeleteAllDataState {
+        data object Hidden : DeleteAllDataState()
+        data class Confirming(val counts: DataCounts) : DeleteAllDataState()
+        data object Deleting : DeleteAllDataState()
+        data object Deleted : DeleteAllDataState()
+        data class DeletedCalendarEventsLeft(val count: Int) : DeleteAllDataState()
+        data object Failed : DeleteAllDataState()
+    }
+
     data class UiState(
         val isLoading: Boolean = false,
         val backupResult: BackupResult? = null,
@@ -337,7 +445,11 @@ class SettingsDetailViewModel @Inject constructor(
         val bibleStudyDurationMillis: Long = DEFAULT_BIBLE_STUDY_DURATION_MILLIS,
         val showCalendarRationale: Boolean = false,
         val showCalendarPermissionDialog: Boolean = false,
-        val versionName: String = ""
+        val versionName: String = "",
+        val crashReportingEnabled: Boolean = true,
+        val addressLookupEnabled: Boolean = true,
+        val onlineMapEnabled: Boolean = true,
+        val deleteAllDataState: DeleteAllDataState = DeleteAllDataState.Hidden
     ) {
         /** The calendar events actually go to — the chosen one, else the best automatic pick. */
         val selectedCalendar: CalendarInfo?

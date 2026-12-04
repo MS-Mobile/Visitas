@@ -41,7 +41,7 @@
              Do not add a <property android:resource="@xml/app_metadata" /> entry here: that
              resource does not exist in this alpha and referencing it breaks resource linking. -->
 
-        <!-- Disable Sentry auto-init; manual init in VisitasApp -->
+        <!-- Disable Sentry auto-init; Sentry is started by privacy/CrashReportingManager when crash reporting is allowed -->
         <meta-data
             android:name="io.sentry.auto-init"
             android:value="false" />

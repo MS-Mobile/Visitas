@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +28,8 @@ import androidx.navigation3.ui.NavDisplay
 import com.msmobile.visitas.conversation.ConversationDetailScreen
 import com.msmobile.visitas.conversation.ConversationListScreen
 import com.msmobile.visitas.navigation.AppDestination
+import com.msmobile.visitas.privacy.PrivacyNoticeSheet
+import com.msmobile.visitas.privacy.PrivacyPolicyScreen
 import com.msmobile.visitas.settings.SettingsScreen
 import com.msmobile.visitas.ui.theme.VisitasTheme
 import com.msmobile.visitas.util.DetailScreenStyle
@@ -79,6 +82,16 @@ private fun MainContent(
     }
     // Read inside VisitasTheme, so transitions follow the theme's motion instead of fixed durations.
     val motionScheme = MaterialTheme.motionScheme
+    // After Delete all data no screen may stay open on a deleted visit or conversation: saving it
+    // would write the rows back. Settings is kept (with its ViewModel, which lives as long as its key
+    // stays in the stack) so it can confirm the deletion. Driven by the ViewModel rather than by
+    // Settings, so it also happens when the user left Settings (or the tab) while it was deleting.
+    LaunchedEffect(uiState.backStacksTrimPending) {
+        if (!uiState.backStacksTrimPending) return@LaunchedEffect
+        visitsBackStack.removeAll { it != Tab.Visits.root && it != AppDestination.Settings }
+        conversationsBackStack.removeAll { it != Tab.Conversations.root && it != AppDestination.Settings }
+        onEvent(MainActivityViewModel.UiEvent.BackStacksTrimmed)
+    }
     val entryProviderFor = { backStack: NavBackStack<NavKey> ->
         appEntryProvider(
             backStack = backStack,
@@ -122,6 +135,20 @@ private fun MainContent(
             )
         }
     )
+    if (uiState.privacyNotice == MainActivityViewModel.PrivacyNoticeState.Unseen) {
+        val dismissNotice = { onEvent(MainActivityViewModel.UiEvent.PrivacyNoticeDismissed) }
+        PrivacyNoticeSheet(
+            onDismiss = dismissNotice,
+            onOpenPrivacySettings = {
+                dismissNotice()
+                currentBackStack.navigate(AppDestination.Settings)
+            },
+            onReadPrivacyPolicy = {
+                dismissNotice()
+                currentBackStack.navigate(AppDestination.PrivacyPolicy)
+            }
+        )
+    }
 }
 
 private enum class Tab(val root: AppDestination) {
@@ -209,6 +236,13 @@ private fun appEntryProvider(
         }
         entry<AppDestination.Settings>(metadata = detailMetadata) { key ->
             SettingsScreen(
+                onNavigate = onNavigate,
+                onNavigateUp = onNavigateUp,
+                appScaffoldState = appScaffoldStateHolder.stateFor(key)
+            )
+        }
+        entry<AppDestination.PrivacyPolicy>(metadata = detailMetadata) { key ->
+            PrivacyPolicyScreen(
                 onNavigateUp = onNavigateUp,
                 appScaffoldState = appScaffoldStateHolder.stateFor(key)
             )

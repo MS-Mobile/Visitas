@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.msmobile.visitas.extension.containsAllWords
 import com.msmobile.visitas.preference.PreferenceRepository
+import com.msmobile.visitas.privacy.PrivacyPreferences
 import com.msmobile.visitas.routing.RouteOptimizer
 import com.msmobile.visitas.util.AddressProvider
 import com.msmobile.visitas.util.DateTimeProvider
@@ -57,6 +58,7 @@ constructor(
     private val routeOptimizer: RouteOptimizer,
     private val syncVisitCalendarEvent: SyncVisitCalendarEventUseCase,
     private val dateTimeProvider: DateTimeProvider,
+    private val privacyPreferences: PrivacyPreferences,
     private val savedStateHandle: SavedStateHandle
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(
@@ -119,6 +121,19 @@ constructor(
             .launchIn(viewModelScope)
         userLocationProvider.isTracking
             .onEach { isTracking -> newState { copy(isTrackingLocation = isTracking) } }
+            .launchIn(viewModelScope)
+        privacyPreferences.settings
+            .map { it.onlineMapEnabled }
+            .distinctUntilChanged()
+            .onEach { enabled ->
+                newState {
+                    copy(
+                        isOnlineMapEnabled = enabled,
+                        showVisitMapSheet = showVisitMapSheet && enabled
+                    )
+                }
+            }
+            .flowOn(dispatchers.io)
             .launchIn(viewModelScope)
     }
 
@@ -202,8 +217,7 @@ constructor(
 
     private fun visitsFilterOptionSelected(option: VisitListDateFilterOption) {
         viewModelScope.launch(dispatchers.io) {
-            val preference = preferenceRepository.get().copy(visitListDateFilterOption = option)
-            preferenceRepository.save(preference = preference)
+            preferenceRepository.update { it.copy(visitListDateFilterOption = option) }
         }
         newState {
             copy(selectedVisitFilterOption = option).applyFilters()
@@ -235,8 +249,7 @@ constructor(
             } else {
                 VisitListDistanceFilterOption.All
             }
-            val preference = preferenceRepository.get().copy(visitListDistanceFilterOption = option)
-            preferenceRepository.save(preference = preference)
+            preferenceRepository.update { it.copy(visitListDistanceFilterOption = option) }
         }
         newState {
             copy(showNearbyVisits = showNearbyVisits).applyFilters()
@@ -284,7 +297,8 @@ constructor(
                     subject = visitModel.subject,
                     date = visitModel.date,
                     isDone = visitModel.isDone,
-                    householderName = visit.householderName
+                    householderName = visit.householderName,
+                    previousHouseholderName = null
                 )
             } else {
                 visitModel.calendarEventId
@@ -452,6 +466,7 @@ constructor(
     }
 
     private fun handleVisitMapSheetClicked() {
+        if (!_uiState.value.isOnlineMapEnabled) return
         showVisitMapAfterPermission = false
 
         if (!hasLocationPermission()) {
@@ -1005,7 +1020,8 @@ constructor(
         val previewBackupFileState: PreviewBackupFileState,
         val visitMapEngine: VisitMapEngineOption = VisitMapEngineOption.MapLibre,
         val addressOptionsSheet: HouseholderAddressState.Data? = null,
-        val isTrackingLocation: Boolean = false
+        val isTrackingLocation: Boolean = false,
+        val isOnlineMapEnabled: Boolean = true
     ) {
         /**
          * Whether the list is split by period of the day rather than by date. Only a single-day

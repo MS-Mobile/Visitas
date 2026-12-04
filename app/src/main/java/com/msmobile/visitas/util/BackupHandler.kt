@@ -4,7 +4,9 @@ import android.content.Context
 import android.icu.text.SimpleDateFormat
 import android.net.Uri
 import androidx.core.content.FileProvider
+import androidx.room.withTransaction
 import com.msmobile.visitas.VisitasDatabase
+import com.msmobile.visitas.preference.restoredPreferences
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -35,7 +37,7 @@ class BackupHandler @Inject constructor(
                 }
 
                 // Create a temporary file in the cache directory
-                val tempDir = File(context.cacheDir, "backups").apply { mkdirs() }
+                val tempDir = File(context.cacheDir, BACKUPS_DIRECTORY).apply { mkdirs() }
                 val today = dateTimeProvider.nowDate()
                 val locale = localeProvider.getLocale()
                 val formatter = SimpleDateFormat(DATE_TIME_FORMAT, locale)
@@ -92,7 +94,7 @@ class BackupHandler @Inject constructor(
         return withContext(dispatcherProvider.io) {
             try {
                 // Create a temporary file for the decrypted backup
-                val unencryptedDatabaseFile = File(context.cacheDir, "backup_temp.db")
+                val unencryptedDatabaseFile = File(context.cacheDir, RESTORE_TEMP_DATABASE)
 
                 try {
                     val backupFileInputStream = context.contentResolver.openInputStream(uri)
@@ -110,7 +112,6 @@ class BackupHandler @Inject constructor(
                         // Force database initialization and migrations to complete
                         backupDb.openHelper.writableDatabase
 
-                        // Restore data atomically
                         database.restoreDataFrom(backupDb)
 
                         Result.success(Unit)
@@ -130,9 +131,46 @@ class BackupHandler @Inject constructor(
         }
     }
 
-    private suspend fun VisitasDatabase.restoreDataFrom(backupDatabase: VisitasDatabase) {
+    /**
+     * Deletes the copies of the user's data that backups leave in the app's cache: every backup file
+     * created for sharing, and a decrypted restore database (with its journal files) a crash may have
+     * left behind. Returns whether everything was removed.
+     */
+    suspend fun deleteLocalCopies(): Boolean {
+        return withContext(dispatcherProvider.io) {
+            val backupsRemoved = File(context.cacheDir, BACKUPS_DIRECTORY).deleteRecursively()
+            val restoreCopiesRemoved = RESTORE_TEMP_SUFFIXES
+                .map { suffix -> File(context.cacheDir, RESTORE_TEMP_DATABASE + suffix) }
+                .map { file -> !file.exists() || file.delete() }
+                .all { it }
+            backupsRemoved && restoreCopiesRemoved
+        }
+    }
+
+    /**
+     * Replaces this database's contents with the backup's in one transaction: a restore that fails
+     * partway (an unreadable row, a constraint) leaves the current data exactly as it was. Inside a
+     * transaction clearAllTables skips its own checkpoint and VACUUM.
+     */
+    private suspend fun VisitasDatabase.restoreDataFrom(backupDatabase: VisitasDatabase) = withTransaction {
+        // Read before clearing: privacy choices made on this device survive a backup that never
+        // made them (see restoredPreferences).
+        val currentPreference = this.preferenceDao().getPreference()
+
         // Clear all existing data
         this.clearAllTables()
+
+        // Copy preferences first (nothing references them). The chosen calendar rides
+        // along safely because it is stored as an account identity, not a row id: on a device
+        // signed into the same account it resolves to the same calendar, and anywhere else it
+        // simply does not match and the app picks automatically.
+        val preferences = restoredPreferences(
+            backupRows = backupDatabase.preferenceDao().listAll(),
+            currentRow = currentPreference
+        )
+        preferences.forEach { preference ->
+            this.preferenceDao().save(preference)
+        }
 
         // Copy all householders first (visits depend on them via FK)
         val householders = backupDatabase.householderDao().listAll()
@@ -158,20 +196,14 @@ class BackupHandler @Inject constructor(
         visits.forEach { visit ->
             this.visitDao().save(visit)
         }
-
-        // Copy all preferences. The chosen calendar rides along safely because it is stored as an
-        // account identity, not a row id: on a device signed into the same account it resolves to
-        // the same calendar, and anywhere else it simply does not match and the app picks
-        // automatically.
-        val preferences = backupDatabase.preferenceDao().listAll()
-        preferences.forEach { preference ->
-            this.preferenceDao().save(preference)
-        }
     }
 
     companion object {
         private const val TAG = "BackupHandler"
         private const val DATE_TIME_FORMAT = "yyyy-MM-dd_hh-mm"
+        private const val BACKUPS_DIRECTORY = "backups"
+        private const val RESTORE_TEMP_DATABASE = "backup_temp.db"
+        private val RESTORE_TEMP_SUFFIXES = listOf("", "-wal", "-shm", "-journal")
 
         const val BACKUP_FILE_EXTENSION = ".visitas"
     }

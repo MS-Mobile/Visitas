@@ -3,6 +3,7 @@ package com.msmobile.visitas.settings
 import androidx.annotation.VisibleForTesting
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import com.msmobile.visitas.MainActivityViewModel
+import com.msmobile.visitas.privacy.DataCounts
 import com.msmobile.visitas.util.CalendarInfo
 import com.msmobile.visitas.util.IntentState
 import com.msmobile.visitas.util.identity
@@ -95,6 +96,64 @@ internal class SettingsPreviewConfigProvider : PreviewParameterProvider<Settings
                 returnVisitDurationMillis = Duration.ofMinutes(45).toMillis(),
                 bibleStudyDurationMillis = Duration.ofMinutes(90).toMillis(),
                 versionName = APP_VERSION
+            )
+        ),
+        SettingsPreviewConfig(
+            configName = "Privacy Switches Off",
+            mainActivityUiState = previewMainActivityUiState,
+            uiState = SettingsDetailViewModel.UiState(
+                selectedMapEngine = VisitMapEngineOption.MapLibre,
+                versionName = APP_VERSION,
+                crashReportingEnabled = false,
+                addressLookupEnabled = false,
+                onlineMapEnabled = false
+            )
+        ),
+        SettingsPreviewConfig(
+            configName = "Delete All Data Confirmation",
+            mainActivityUiState = previewMainActivityUiState,
+            uiState = SettingsDetailViewModel.UiState(
+                selectedMapEngine = VisitMapEngineOption.MapLibre,
+                versionName = APP_VERSION,
+                deleteAllDataState = SettingsDetailViewModel.DeleteAllDataState.Confirming(
+                    DataCounts(visits = 42, householders = 30, conversations = 18)
+                )
+            )
+        ),
+        SettingsPreviewConfig(
+            configName = "Deleting All Data",
+            mainActivityUiState = previewMainActivityUiState,
+            uiState = SettingsDetailViewModel.UiState(
+                selectedMapEngine = VisitMapEngineOption.MapLibre,
+                versionName = APP_VERSION,
+                deleteAllDataState = SettingsDetailViewModel.DeleteAllDataState.Deleting
+            )
+        ),
+        SettingsPreviewConfig(
+            configName = "All Data Deleted Snackbar",
+            mainActivityUiState = previewMainActivityUiState,
+            uiState = SettingsDetailViewModel.UiState(
+                selectedMapEngine = VisitMapEngineOption.MapLibre,
+                versionName = APP_VERSION,
+                deleteAllDataState = SettingsDetailViewModel.DeleteAllDataState.Deleted
+            )
+        ),
+        SettingsPreviewConfig(
+            configName = "Delete All Data Failed Snackbar",
+            mainActivityUiState = previewMainActivityUiState,
+            uiState = SettingsDetailViewModel.UiState(
+                selectedMapEngine = VisitMapEngineOption.MapLibre,
+                versionName = APP_VERSION,
+                deleteAllDataState = SettingsDetailViewModel.DeleteAllDataState.Failed
+            )
+        ),
+        SettingsPreviewConfig(
+            configName = "All Data Deleted Calendar Events Left Snackbar",
+            mainActivityUiState = previewMainActivityUiState,
+            uiState = SettingsDetailViewModel.UiState(
+                selectedMapEngine = VisitMapEngineOption.MapLibre,
+                versionName = APP_VERSION,
+                deleteAllDataState = SettingsDetailViewModel.DeleteAllDataState.DeletedCalendarEventsLeft(3)
             )
         )
     )

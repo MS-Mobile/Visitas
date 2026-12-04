@@ -29,6 +29,8 @@ import com.msmobile.visitas.migration.MIGRATION_15_16
 import com.msmobile.visitas.migration.MIGRATION_16_17
 import com.msmobile.visitas.migration.MIGRATION_17_18
 import com.msmobile.visitas.migration.MIGRATION_18_19
+import com.msmobile.visitas.migration.MIGRATION_19_20
+import com.msmobile.visitas.privacy.DataErasureDao
 import com.msmobile.visitas.preference.Preference
 import com.msmobile.visitas.preference.PreferenceDao
 import com.msmobile.visitas.preference.PreferenceTypeConverters
@@ -57,7 +59,7 @@ import java.io.File
     views = [
         VisitHouseholder::class
     ],
-    version = 19
+    version = 20
 )
 @TypeConverters(RoomUUIDConverter::class, RoomLocalDateTimeConverter::class, PreferenceTypeConverters::class)
 abstract class VisitasDatabase : RoomDatabase() {
@@ -69,6 +71,7 @@ abstract class VisitasDatabase : RoomDatabase() {
     abstract fun visitHouseholderDao(): VisitHouseholderDao
     abstract fun preferenceDao(): PreferenceDao
     abstract fun conversationSnapshotDao(): ConversationSnapshotDao
+    abstract fun dataErasureDao(): DataErasureDao
 
     companion object {
         const val DATABASE_NAME = "visitas"
@@ -91,7 +94,8 @@ abstract class VisitasDatabase : RoomDatabase() {
             MIGRATION_15_16,
             MIGRATION_16_17,
             MIGRATION_17_18,
-            MIGRATION_18_19
+            MIGRATION_18_19,
+            MIGRATION_19_20
         )
 
         fun build(context: Context): VisitasDatabase {

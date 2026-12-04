@@ -30,7 +30,7 @@ class SyncVisitCalendarEventUseCaseTest {
         useCase.sync(VisitType.RETURN_VISIT)
 
         verifyBlocking(requireNotNull(calendarEventManagerRef.value)) {
-            saveEvent(anyOrNull(), anyOrNull(), any(), any(), any(), eq(RETURN_VISIT_DURATION), any())
+            saveEvent(anyOrNull(), anyOrNull(), any(), any(), any(), eq(RETURN_VISIT_DURATION), any(), any())
         }
     }
 
@@ -42,7 +42,7 @@ class SyncVisitCalendarEventUseCaseTest {
         useCase.sync(VisitType.BIBLE_STUDY)
 
         verifyBlocking(requireNotNull(calendarEventManagerRef.value)) {
-            saveEvent(anyOrNull(), anyOrNull(), any(), any(), any(), eq(BIBLE_STUDY_DURATION), any())
+            saveEvent(anyOrNull(), anyOrNull(), any(), any(), any(), eq(BIBLE_STUDY_DURATION), any(), any())
         }
     }
 
@@ -55,11 +55,44 @@ class SyncVisitCalendarEventUseCaseTest {
 
         assertNull(eventId)
         verifyBlocking(requireNotNull(calendarEventManagerRef.value), never()) {
-            saveEvent(anyOrNull(), anyOrNull(), any(), any(), any(), any(), any())
+            saveEvent(anyOrNull(), anyOrNull(), any(), any(), any(), any(), any(), any())
         }
     }
 
-    private suspend fun SyncVisitCalendarEventUseCase.sync(visitType: VisitType): Long? = invoke(
+    @Test
+    fun `invoke lets the event be recognized by the current and the previous householder name`() = runTest {
+        val calendarEventManagerRef = MockReferenceHolder<CalendarEventManager>()
+        val useCase = createUseCase(calendarEventManagerRef = calendarEventManagerRef)
+
+        useCase.sync(VisitType.RETURN_VISIT, previousHouseholderName = "Old name")
+
+        verifyBlocking(requireNotNull(calendarEventManagerRef.value)) {
+            saveEvent(
+                anyOrNull(), anyOrNull(), any(), any(), any(), any(), any(),
+                eq(setOf("Householder", "Old name"))
+            )
+        }
+    }
+
+    @Test
+    fun `invoke recognizes the event by the householder name alone when there is no previous one`() = runTest {
+        val calendarEventManagerRef = MockReferenceHolder<CalendarEventManager>()
+        val useCase = createUseCase(calendarEventManagerRef = calendarEventManagerRef)
+
+        useCase.sync(VisitType.RETURN_VISIT, previousHouseholderName = null)
+
+        verifyBlocking(requireNotNull(calendarEventManagerRef.value)) {
+            saveEvent(
+                anyOrNull(), anyOrNull(), any(), any(), any(), any(), any(),
+                eq(setOf("Householder"))
+            )
+        }
+    }
+
+    private suspend fun SyncVisitCalendarEventUseCase.sync(
+        visitType: VisitType,
+        previousHouseholderName: String? = null
+    ): Long? = invoke(
         calendarEventId = null,
         preference = Preference(
             visitListDateFilterOption = VisitListDateFilterOption.All,
@@ -71,7 +104,8 @@ class SyncVisitCalendarEventUseCaseTest {
         subject = "Subject",
         date = LocalDateTime.of(2026, 10, 13, 10, 0),
         isDone = false,
-        householderName = "Householder"
+        householderName = "Householder",
+        previousHouseholderName = previousHouseholderName
     )
 
     private fun createUseCase(

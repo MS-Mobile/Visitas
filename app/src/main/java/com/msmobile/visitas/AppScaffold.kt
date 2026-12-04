@@ -89,6 +89,7 @@ fun AppScaffold(
         is AppDestination.ConversationDetail -> stringResource(id = R.string.conversations)
 
         is AppDestination.Settings -> stringResource(id = R.string.settings)
+        is AppDestination.PrivacyPolicy -> stringResource(id = R.string.privacy_policy_title)
     }
     Scaffold(
         topBar = {

@@ -48,6 +48,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -70,12 +73,16 @@ import com.msmobile.visitas.util.cardInnerPadding
 import com.msmobile.visitas.util.snackbarPadding
 import com.msmobile.visitas.visit.VisitMapEngineOption
 import java.time.Duration
+import kotlinx.coroutines.delay
 
 private const val BACKUP_MIME_TYPE = "application/octet-stream"
 private val EVENT_DURATION_OPTIONS_MINUTES = listOf(15L, 30L, 45L, 60L, 90L, 120L)
+// Matches SnackbarDuration.Short, which the snackbar would get from a SnackbarHostState.
+private const val DELETE_RESULT_SNACKBAR_MILLIS = 4_000L
 
 @Composable
 fun SettingsScreen(
+    onNavigate: (AppDestination) -> Unit,
     onNavigateUp: () -> Unit,
     appScaffoldState: AppScaffoldState,
     viewModel: SettingsDetailViewModel = hiltViewModel()
@@ -99,7 +106,8 @@ fun SettingsScreen(
 
     SettingsScreenContent(
         uiState = uiState,
-        onEvent = onEvent
+        onEvent = onEvent,
+        onOpenPrivacyPolicy = { onNavigate(AppDestination.PrivacyPolicy) }
     )
 }
 
@@ -111,7 +119,8 @@ private fun settingsTopNavigationActions(
 @Composable
 private fun SettingsScreenContent(
     uiState: SettingsDetailViewModel.UiState,
-    onEvent: (SettingsDetailViewModel.UiEvent) -> Unit
+    onEvent: (SettingsDetailViewModel.UiEvent) -> Unit,
+    onOpenPrivacyPolicy: () -> Unit
 ) {
     val context = LocalContext.current
     val createBackupSuccessMessage = stringResource(R.string.create_backup_success)
@@ -126,6 +135,22 @@ private fun SettingsScreenContent(
         context.showShareIntent(shareUri, BACKUP_MIME_TYPE)
     }
 
+    // The result snackbar of Delete all data goes away after a standard snackbar duration.
+    val deleteResultShown = when (uiState.deleteAllDataState) {
+        SettingsDetailViewModel.DeleteAllDataState.Deleted,
+        is SettingsDetailViewModel.DeleteAllDataState.DeletedCalendarEventsLeft,
+        SettingsDetailViewModel.DeleteAllDataState.Failed -> true
+
+        is SettingsDetailViewModel.DeleteAllDataState.Confirming,
+        SettingsDetailViewModel.DeleteAllDataState.Deleting,
+        SettingsDetailViewModel.DeleteAllDataState.Hidden -> false
+    }
+    LaunchedEffect(deleteResultShown) {
+        if (!deleteResultShown) return@LaunchedEffect
+        delay(DELETE_RESULT_SNACKBAR_MILLIS)
+        onEvent(SettingsDetailViewModel.UiEvent.DeleteAllDataResultAcknowledged)
+    }
+
     // Scrolls so the calendar options stay reachable on short screens and large font scales. The
     // minimum height keeps the version line pinned to the bottom whenever everything fits.
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -138,6 +163,12 @@ private fun SettingsScreenContent(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Top
         ) {
+            PrivacySection(
+                uiState = uiState,
+                onEvent = onEvent,
+                onOpenPrivacyPolicy = onOpenPrivacyPolicy
+            )
+
             SettingsSection(title = stringResource(R.string.settings_section_backup)) {
                 OutlinedButton(
                     modifier = Modifier.fillMaxWidth(),
@@ -224,8 +255,12 @@ private fun SettingsScreenContent(
 
             Spacer(modifier = Modifier.weight(1f))
 
+            // The weighted spacer collapses to nothing once the content fills the screen, so the
+            // version line keeps its own gap from the last section.
             Text(
-                modifier = Modifier.navigationBarsPadding(),
+                modifier = Modifier
+                    .padding(top = 16.dp)
+                    .navigationBarsPadding(),
                 text = stringResource(R.string.app_version, uiState.versionName),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -257,7 +292,45 @@ private fun SettingsScreenContent(
                     // Do nothing
                 }
             }
+
+            when (val deleteState = uiState.deleteAllDataState) {
+                SettingsDetailViewModel.DeleteAllDataState.Deleted -> RestoreBackupSnackbar(
+                    modifier = Modifier
+                        .snackbarPadding()
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                    message = stringResource(R.string.delete_all_data_success)
+                )
+
+                is SettingsDetailViewModel.DeleteAllDataState.DeletedCalendarEventsLeft -> RestoreBackupSnackbar(
+                    modifier = Modifier
+                        .snackbarPadding()
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                    message = pluralStringResource(
+                        R.plurals.delete_all_data_calendar_events_left,
+                        deleteState.count,
+                        deleteState.count
+                    )
+                )
+
+                SettingsDetailViewModel.DeleteAllDataState.Failed -> RestoreBackupSnackbar(
+                    modifier = Modifier
+                        .snackbarPadding()
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                    message = stringResource(R.string.delete_all_data_failure)
+                )
+
+                is SettingsDetailViewModel.DeleteAllDataState.Confirming,
+                SettingsDetailViewModel.DeleteAllDataState.Deleting,
+                SettingsDetailViewModel.DeleteAllDataState.Hidden -> Unit
+            }
         }
+    }
+
+    // Closing screens left open on deleted data is up to Main, which hears of the deletion through
+    // DataErasureEvents even when Settings is no longer on screen.
+    val deleteState = uiState.deleteAllDataState
+    if (deleteState is SettingsDetailViewModel.DeleteAllDataState.Confirming) {
+        DeleteAllDataDialog(counts = deleteState.counts, onEvent = onEvent)
     }
 
     PermissionRationaleSheet(
@@ -323,7 +396,7 @@ private fun RestoreBackupSnackbar(modifier: Modifier, message: String) {
 }
 
 @Composable
-private fun ColumnScope.SettingsSection(
+internal fun ColumnScope.SettingsSection(
     title: String,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -544,7 +617,8 @@ internal fun SettingsScreenPreview(
         ) {
             SettingsScreenContent(
                 uiState = config.uiState,
-                onEvent = {}
+                onEvent = {},
+                onOpenPrivacyPolicy = {},
             )
         }
     }

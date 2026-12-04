@@ -12,6 +12,7 @@ import com.msmobile.visitas.householder.Householder
 import com.msmobile.visitas.householder.HouseholderRepository
 import com.msmobile.visitas.householder.HouseholderSnapshot
 import com.msmobile.visitas.preference.PreferenceRepository
+import com.msmobile.visitas.privacy.PrivacyPreferences
 import com.msmobile.visitas.util.AddressProvider
 import com.msmobile.visitas.util.CalendarEventManager
 import com.msmobile.visitas.util.ClipboardHandler
@@ -57,7 +58,8 @@ class VisitDetailViewModel
     private val latLongParser: LatLongParser,
     private val clipboardHandler: ClipboardHandler,
     private val visitDataFormatter: VisitDataFormatter,
-    private val urlUtil: UrlUtil
+    private val urlUtil: UrlUtil,
+    private val privacyPreferences: PrivacyPreferences
 ) : ViewModel() {
     private val didEditableDataChange: Boolean
         get() {
@@ -233,6 +235,15 @@ class VisitDetailViewModel
         }
 
         viewModelScope.launch(dispatchers.io) {
+            if (!privacyPreferences.get().addressLookupEnabled) {
+                newState {
+                    copy(
+                        householder = householder.copy(isLoadingAddress = false),
+                        eventState = UiEventState.AddressLookupDisabled
+                    )
+                }
+                return@launch
+            }
             val addressInfo = addressProvider.getAddressFromLatLong(
                 latLong.latitude,
                 latLong.longitude
@@ -276,6 +287,31 @@ class VisitDetailViewModel
             )
         }
         viewModelScope.launch(dispatchers.io) {
+            if (!privacyPreferences.get().addressLookupEnabled) {
+                val latLong = addressProvider.getCurrentLatLong()
+                newState {
+                    if (latLong == null) {
+                        copy(
+                            householder = householder.copy(isLoadingAddress = false),
+                            eventState = UiEventState.NoAddressFound
+                        )
+                    } else {
+                        copy(
+                            householder = householder.copy(
+                                editable = householder.editable.copy(
+                                    addressLatitude = latLong.latitude,
+                                    addressLongitude = latLong.longitude,
+                                    neighborhood = null,
+                                    city = null
+                                ),
+                                isLoadingAddress = false
+                            ),
+                            eventState = UiEventState.AddressLookupDisabled
+                        )
+                    }
+                }
+                return@launch
+            }
             val addressList = addressProvider.getAddressListFromCurrentLocation()
             val addressInfo = addressList.firstOrNull()
             newState {
@@ -357,9 +393,7 @@ class VisitDetailViewModel
             copy(showAddVisitToCalendarMessage = false)
         }
         viewModelScope.launch(dispatchers.io) {
-            val preference = preferenceRepository.get()
-                .copy(hasSeenAddVisitToCalendarMessage = true)
-            preferenceRepository.save(preference)
+            preferenceRepository.update { it.copy(hasSeenAddVisitToCalendarMessage = true) }
         }
     }
 
@@ -760,13 +794,18 @@ class VisitDetailViewModel
         }
         viewModelScope.launch(dispatchers.io) {
             // Delete all calendar events for this householder's visits
+            val householder = _uiState.value.householder
+            val householderNames = setOfNotNull(
+                householder.editable.name,
+                savedHouseholderName(householder.id)
+            )
             _uiState.value.visitList.forEach { visit ->
                 visit.calendarEventId?.let { eventId ->
-                    calendarEventManager.deleteEvent(eventId)
+                    calendarEventManager.deleteEvent(eventId, householderNames)
                 }
             }
 
-            val id = uiState.value.householder.id
+            val id = householder.id
             householderRepository.deleteById(id)
             newState {
                 copy(
@@ -974,13 +1013,19 @@ class VisitDetailViewModel
         }
         viewModelScope.launch(dispatchers.io) {
             val householderModel = _uiState.value.householder.finalized().asModel
+            // Read before the save overwrites it: the visits' events still carry the saved name.
+            val savedHouseholderName = savedHouseholderName(householderModel.id)
             addOrUpdateHouseholder(householderModel)
             val householderId = householderModel.id
             val houseHolder = householderModel.asState
-            deleteRemovedVisits(_uiState.value.visitList)
+            deleteRemovedVisits(
+                visitList = _uiState.value.visitList,
+                householderNames = setOfNotNull(householderModel.name, savedHouseholderName)
+            )
             val visitList = addOrUpdateVisits(
                 householderId = householderId,
                 householderName = householderModel.name,
+                savedHouseholderName = savedHouseholderName,
                 visitList = _uiState.value.visitList.map { it.finalized() }
             )
 
@@ -1000,13 +1045,26 @@ class VisitDetailViewModel
         }
     }
 
-    private suspend fun deleteRemovedVisits(visitList: List<VisitState>) {
+    /**
+     * The householder's name as last saved, which is what the titles of its visits' calendar events
+     * carry: the snapshot while an edit is in progress, otherwise the stored row. Null for a
+     * householder that was never stored.
+     */
+    private suspend fun savedHouseholderName(householderId: UUID): String? {
+        return snapshotRepository.getHouseholderSnapshot(householderId)?.householder?.name
+            ?: householderRepository.getByIdOrNull(householderId)?.name
+    }
+
+    private suspend fun deleteRemovedVisits(
+        visitList: List<VisitState>,
+        householderNames: Set<String>
+    ) {
         val removedVisits = visitList.filter { it.wasRemoved }
 
         // Delete calendar events for removed visits
         removedVisits.forEach { visit ->
             visit.calendarEventId?.let { eventId ->
-                calendarEventManager.deleteEvent(eventId)
+                calendarEventManager.deleteEvent(eventId, householderNames)
             }
         }
 
@@ -1023,6 +1081,7 @@ class VisitDetailViewModel
     private suspend fun addOrUpdateVisits(
         householderId: UUID,
         householderName: String,
+        savedHouseholderName: String?,
         visitList: List<VisitState>
     ): List<VisitState> {
         // The preference is read once for the whole batch rather than per visit. Note this does
@@ -1043,7 +1102,8 @@ class VisitDetailViewModel
                     subject = visitState.subject,
                     date = visitState.date,
                     isDone = visitState.isDone,
-                    householderName = householderName
+                    householderName = householderName,
+                    previousHouseholderName = savedHouseholderName
                 )
             } else {
                 visitState.calendarEventId
@@ -1677,6 +1737,7 @@ class VisitDetailViewModel
     sealed class UiEventState {
         data object Idle : UiEventState()
         data object NoAddressFound : UiEventState()
+        data object AddressLookupDisabled : UiEventState()
         data object Saving : UiEventState()
         data object SaveSucceeded : UiEventState()
         data object ValidationError : UiEventState()

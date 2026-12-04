@@ -9,6 +9,8 @@ import com.msmobile.visitas.preference.Preference
 import com.msmobile.visitas.preference.PreferenceRepository
 import com.msmobile.visitas.preference.preferredCalendar
 import com.msmobile.visitas.preference.withPreferredCalendar
+import com.msmobile.visitas.privacy.PrivacyPreferences
+import com.msmobile.visitas.privacy.PrivacySettings
 import com.msmobile.visitas.util.AddressProvider
 import com.msmobile.visitas.util.CalendarEventManager
 import com.msmobile.visitas.util.CalendarIdentity
@@ -17,6 +19,7 @@ import com.msmobile.visitas.util.ClipboardHandler
 import com.msmobile.visitas.util.DateTimeProvider
 import com.msmobile.visitas.util.DispatcherProvider
 import com.msmobile.visitas.util.IdProvider
+import com.msmobile.visitas.util.LatLong
 import com.msmobile.visitas.util.LatLongParser
 import com.msmobile.visitas.util.MainDispatcherRule
 import com.msmobile.visitas.util.MockReferenceHolder
@@ -37,6 +40,8 @@ import org.mockito.kotlin.argThat
 import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -110,8 +115,8 @@ class VisitDetailViewModelTest {
     @Test
     fun `onEvent with AddVisitToCalendarMessageDismissed marks the message as seen`() {
         // Arrange
-        val preferenceRepositoryRef = MockReferenceHolder<PreferenceRepository>()
-        val viewModel = createViewModel(preferenceRepositoryRef = preferenceRepositoryRef)
+        val savedPreferenceRef = MockReferenceHolder<Preference>()
+        val viewModel = createViewModel(savedPreferenceRef = savedPreferenceRef)
         viewModel.onEvent(VisitDetailViewModel.UiEvent.ViewCreated(householderId = HOUSEHOLDER_ID))
 
         // Act
@@ -119,16 +124,14 @@ class VisitDetailViewModelTest {
 
         // Assert
         assertFalse(viewModel.uiState.value.showAddVisitToCalendarMessage)
-        verifyBlocking(requireNotNull(preferenceRepositoryRef.value)) {
-            save(argThat { hasSeenAddVisitToCalendarMessage })
-        }
+        assertTrue(requireNotNull(savedPreferenceRef.value).hasSeenAddVisitToCalendarMessage)
     }
 
     @Test
     fun `onEvent with AddVisitToCalendarMessageLearnMoreClicked marks the message as seen`() {
         // Arrange
-        val preferenceRepositoryRef = MockReferenceHolder<PreferenceRepository>()
-        val viewModel = createViewModel(preferenceRepositoryRef = preferenceRepositoryRef)
+        val savedPreferenceRef = MockReferenceHolder<Preference>()
+        val viewModel = createViewModel(savedPreferenceRef = savedPreferenceRef)
         viewModel.onEvent(VisitDetailViewModel.UiEvent.ViewCreated(householderId = HOUSEHOLDER_ID))
 
         // Act
@@ -136,9 +139,7 @@ class VisitDetailViewModelTest {
 
         // Assert
         assertFalse(viewModel.uiState.value.showAddVisitToCalendarMessage)
-        verifyBlocking(requireNotNull(preferenceRepositoryRef.value)) {
-            save(argThat { hasSeenAddVisitToCalendarMessage })
-        }
+        assertTrue(requireNotNull(savedPreferenceRef.value).hasSeenAddVisitToCalendarMessage)
     }
 
     @Test
@@ -391,7 +392,7 @@ class VisitDetailViewModelTest {
 
         // Assert
         verifyBlocking(requireNotNull(syncVisitCalendarEventRef.value)) {
-            invoke(anyOrNull(), anyOrNull(), any(), any(), any(), any(), any())
+            invoke(anyOrNull(), anyOrNull(), any(), any(), any(), any(), any(), anyOrNull())
         }
     }
 
@@ -411,7 +412,7 @@ class VisitDetailViewModelTest {
 
         // Assert
         verifyBlocking(requireNotNull(syncVisitCalendarEventRef.value), never()) {
-            invoke(anyOrNull(), anyOrNull(), any(), any(), any(), any(), any())
+            invoke(anyOrNull(), anyOrNull(), any(), any(), any(), any(), any(), anyOrNull())
         }
     }
 
@@ -437,7 +438,7 @@ class VisitDetailViewModelTest {
 
         // Assert
         verifyBlocking(requireNotNull(syncVisitCalendarEventRef.value)) {
-            invoke(anyOrNull(), argThat { preferredCalendar == chosen }, any(), any(), any(), any(), any())
+            invoke(anyOrNull(), argThat { preferredCalendar == chosen }, any(), any(), any(), any(), any(), anyOrNull())
         }
     }
 
@@ -459,6 +460,48 @@ class VisitDetailViewModelTest {
         // Assert — events already on the calendar keep their id instead of being orphaned
         verifyBlocking(requireNotNull(visitRepositoryRef.value), atLeastOnce()) {
             save(argThat { calendarEventId == EXISTING_CALENDAR_EVENT_ID })
+        }
+    }
+
+    @Test
+    fun `save lets the calendar sync recognize events by the householder name they were saved under`() {
+        // Arrange
+        val syncVisitCalendarEventRef = MockReferenceHolder<SyncVisitCalendarEventUseCase>()
+        val viewModel = createViewModel(
+            addVisitsToCalendar = true,
+            householderSnapshot = HouseholderSnapshot(createHouseholder().copy(name = SAVED_NAME)),
+            syncVisitCalendarEventRef = syncVisitCalendarEventRef
+        )
+        viewModel.onEvent(VisitDetailViewModel.UiEvent.ViewCreated(householderId = HOUSEHOLDER_ID))
+
+        // Act
+        viewModel.onEvent(VisitDetailViewModel.UiEvent.SaveClicked)
+        mainDispatcherRule.dispatcher.scheduler.advanceUntilIdle()
+
+        // Assert
+        verifyBlocking(requireNotNull(syncVisitCalendarEventRef.value)) {
+            invoke(anyOrNull(), anyOrNull(), any(), any(), any(), any(), eq("Test Name"), eq(SAVED_NAME))
+        }
+    }
+
+    @Test
+    fun `deleting the householder deletes its events only when they carry its current or saved name`() {
+        // Arrange
+        val calendarEventManagerRef = MockReferenceHolder<CalendarEventManager>()
+        val viewModel = createViewModel(
+            liveVisits = createVisitList().map { it.copy(calendarEventId = EXISTING_CALENDAR_EVENT_ID) },
+            householderSnapshot = HouseholderSnapshot(createHouseholder().copy(name = SAVED_NAME)),
+            calendarEventManagerRef = calendarEventManagerRef
+        )
+        viewModel.onEvent(VisitDetailViewModel.UiEvent.ViewCreated(householderId = HOUSEHOLDER_ID))
+
+        // Act
+        viewModel.onEvent(VisitDetailViewModel.UiEvent.DeleteAccepted)
+        mainDispatcherRule.dispatcher.scheduler.advanceUntilIdle()
+
+        // Assert
+        verifyBlocking(requireNotNull(calendarEventManagerRef.value)) {
+            deleteEvent(eq(EXISTING_CALENDAR_EVENT_ID), eq(setOf("Test Name", SAVED_NAME)))
         }
     }
 
@@ -1483,6 +1526,80 @@ class VisitDetailViewModelTest {
     }
 
     @Test
+    fun `LoadAddressClicked with address lookup off stores the coordinates without geocoding`() {
+        // Arrange
+        val addressRef = MockReferenceHolder<AddressProvider>()
+        val viewModel = createViewModel(
+            addressLookupEnabled = false,
+            currentLatLong = LatLong(latitude = -28.66, longitude = -49.42),
+            addressProviderRef = addressRef
+        )
+        viewModel.onEvent(VisitDetailViewModel.UiEvent.ViewCreated(householderId = HOUSEHOLDER_ID))
+
+        // Act
+        viewModel.onEvent(VisitDetailViewModel.UiEvent.LoadAddressClicked)
+        mainDispatcherRule.dispatcher.scheduler.advanceUntilIdle()
+
+        // Assert
+        val state = viewModel.uiState.value
+        assertEquals(-28.66, state.householder.editable.addressLatitude)
+        assertEquals(-49.42, state.householder.editable.addressLongitude)
+        assertFalse(state.householder.isLoadingAddress)
+        assertEquals(VisitDetailViewModel.UiEventState.AddressLookupDisabled, state.eventState)
+        verifyBlocking(requireNotNull(addressRef.value), never()) { getAddressListFromCurrentLocation() }
+    }
+
+    @Test
+    fun `LoadAddressClicked with address lookup off and no location reports no address found`() {
+        // Arrange
+        val addressRef = MockReferenceHolder<AddressProvider>()
+        val viewModel = createViewModel(
+            addressLookupEnabled = false,
+            currentLatLong = null,
+            addressProviderRef = addressRef
+        )
+        viewModel.onEvent(VisitDetailViewModel.UiEvent.ViewCreated(householderId = HOUSEHOLDER_ID))
+
+        // Act
+        viewModel.onEvent(VisitDetailViewModel.UiEvent.LoadAddressClicked)
+        mainDispatcherRule.dispatcher.scheduler.advanceUntilIdle()
+
+        // Assert
+        val state = viewModel.uiState.value
+        assertNull(state.householder.editable.addressLatitude)
+        assertNull(state.householder.editable.addressLongitude)
+        assertFalse(state.householder.isLoadingAddress)
+        assertEquals(VisitDetailViewModel.UiEventState.NoAddressFound, state.eventState)
+        verifyBlocking(requireNotNull(addressRef.value), never()) { getAddressListFromCurrentLocation() }
+    }
+
+    @Test
+    fun `LookUpAddressFromLatLongClicked with address lookup off keeps the coordinates and skips Google`() {
+        // Arrange
+        val addressRef = MockReferenceHolder<AddressProvider>()
+        val viewModel = createViewModel(
+            addressLookupEnabled = false,
+            useRealLatLongParser = true,
+            addressProviderRef = addressRef
+        )
+        viewModel.onEvent(VisitDetailViewModel.UiEvent.ViewCreated(householderId = HOUSEHOLDER_ID))
+        viewModel.onEvent(
+            VisitDetailViewModel.UiEvent.HouseholderAddressChanged("$LOOKUP_LATITUDE,$LOOKUP_LONGITUDE")
+        )
+
+        // Act
+        viewModel.onEvent(VisitDetailViewModel.UiEvent.LookUpAddressFromLatLongClicked)
+        mainDispatcherRule.dispatcher.scheduler.advanceUntilIdle()
+
+        // Assert
+        val state = viewModel.uiState.value
+        assertEquals(LOOKUP_LATITUDE, state.householder.editable.addressLatitude)
+        assertFalse(state.householder.isLoadingAddress)
+        assertEquals(VisitDetailViewModel.UiEventState.AddressLookupDisabled, state.eventState)
+        verifyBlocking(requireNotNull(addressRef.value), never()) { getAddressFromLatLong(any(), any()) }
+    }
+
+    @Test
     fun `clearing the address clears its neighborhood and city`() {
         // Arrange
         val viewModel = createViewModel(
@@ -1527,9 +1644,14 @@ class VisitDetailViewModelTest {
         addVisitsToCalendar: Boolean = false,
         hasSeenAddVisitToCalendarMessage: Boolean = false,
         savedPreferredCalendar: CalendarIdentity? = null,
-        preferenceRepositoryRef: MockReferenceHolder<PreferenceRepository>? = null,
+        savedPreferenceRef: MockReferenceHolder<Preference>? = null,
         syncVisitCalendarEventRef: MockReferenceHolder<SyncVisitCalendarEventUseCase>? = null,
-        uniqueGeneratedIds: Boolean = false
+        calendarEventManagerRef: MockReferenceHolder<CalendarEventManager>? = null,
+        uniqueGeneratedIds: Boolean = false,
+        addressLookupEnabled: Boolean = true,
+        currentLatLong: LatLong? = null,
+        hasLocationPermission: Boolean = true,
+        addressProviderRef: MockReferenceHolder<AddressProvider>? = null
     ): VisitDetailViewModel {
         val dispatchers = DispatcherProvider(
             io = mainDispatcherRule.dispatcher
@@ -1577,18 +1699,31 @@ class VisitDetailViewModelTest {
         }
         snapshotRepositoryRef?.value = snapshotRepository
 
+        val storedPreference = Preference(
+            visitListDateFilterOption = VisitListDateFilterOption.All,
+            visitListDistanceFilterOption = VisitListDistanceFilterOption.All,
+            addVisitsToCalendar = addVisitsToCalendar,
+            hasSeenAddVisitToCalendarMessage = hasSeenAddVisitToCalendarMessage
+        ).withPreferredCalendar(savedPreferredCalendar)
         val preferenceRepository = mock<PreferenceRepository> {
-            on { get() } doReturn Preference(
-                visitListDateFilterOption = VisitListDateFilterOption.All,
-                visitListDistanceFilterOption = VisitListDistanceFilterOption.All,
-                addVisitsToCalendar = addVisitsToCalendar,
-                hasSeenAddVisitToCalendarMessage = hasSeenAddVisitToCalendarMessage
-            ).withPreferredCalendar(savedPreferredCalendar)
+            on { get() } doReturn storedPreference
+            on { update(any()) } doSuspendableAnswer { invocation ->
+                savedPreferenceRef?.value = invocation.getArgument<(Preference) -> Preference>(0)(storedPreference)
+            }
         }
-        preferenceRepositoryRef?.value = preferenceRepository
 
         val addressProvider = mock<AddressProvider> {
             onBlocking { getAddressFromLatLong(any(), any()) } doReturn addressFromLatLong
+            onBlocking { getCurrentLatLong() } doReturn currentLatLong
+        }
+        addressProviderRef?.value = addressProvider
+        val privacyPreferences = mock<PrivacyPreferences> {
+            onBlocking { get() } doReturn PrivacySettings(
+                crashReportingEnabled = true,
+                addressLookupEnabled = addressLookupEnabled,
+                onlineMapEnabled = true,
+                hasSeenPrivacyNotice = true
+            )
         }
         val idProvider = mock<IdProvider> {
             if (uniqueGeneratedIds) {
@@ -1599,11 +1734,12 @@ class VisitDetailViewModelTest {
             }
         }
         val permissionChecker = mock<PermissionChecker> {
-            on { hasPermissions(any(), any()) } doReturn false
+            on { hasPermissions(any(), any()) } doReturn hasLocationPermission
         }
         val calendarEventManager = mock<CalendarEventManager> {
             on { hasCalendarPermission() } doReturn false
         }
+        calendarEventManagerRef?.value = calendarEventManager
         val syncVisitCalendarEvent = mock<SyncVisitCalendarEventUseCase>()
         syncVisitCalendarEventRef?.value = syncVisitCalendarEvent
         val visitTimeValidator = mock<VisitTimeValidator> {
@@ -1644,7 +1780,8 @@ class VisitDetailViewModelTest {
             latLongParser = latLongParser,
             clipboardHandler = clipboardHandler,
             visitDataFormatter = visitDataFormatter,
-            urlUtil = urlUtil
+            urlUtil = urlUtil,
+            privacyPreferences = privacyPreferences
         )
     }
 
@@ -1728,5 +1865,6 @@ class VisitDetailViewModelTest {
         private const val LOOKUP_LATITUDE = -28.6775
         private const val LOOKUP_LONGITUDE = -49.3697
         private const val EXISTING_CALENDAR_EVENT_ID = 77L
+        private const val SAVED_NAME = "Saved Name"
     }
 }

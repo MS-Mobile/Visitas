@@ -12,6 +12,11 @@ import javax.inject.Singleton
 class SyncVisitCalendarEventUseCase @Inject constructor(
     private val calendarEventManager: CalendarEventManager
 ) {
+    /**
+     * [previousHouseholderName] is the name the visit's event may still carry, when it differs from
+     * [householderName] (an unsaved rename). It only matters for events added before the app marked
+     * its own, which are recognized by their title; see [isOwnedCalendarEvent].
+     */
     suspend operator fun invoke(
         calendarEventId: Long?,
         preference: Preference,
@@ -19,7 +24,8 @@ class SyncVisitCalendarEventUseCase @Inject constructor(
         subject: String,
         date: LocalDateTime,
         isDone: Boolean,
-        householderName: String
+        householderName: String,
+        previousHouseholderName: String?
     ): Long? {
         if (!calendarEventManager.hasCalendarPermission()) return calendarEventId
         // A first visit gets no event; the others last as long as the user chose for their type.
@@ -40,7 +46,8 @@ class SyncVisitCalendarEventUseCase @Inject constructor(
             description = subject,
             startTime = date,
             duration = Duration.ofMillis(durationMillis),
-            isDone = isDone
+            isDone = isDone,
+            householderNames = setOfNotNull(householderName, previousHouseholderName)
         )
     }
 }

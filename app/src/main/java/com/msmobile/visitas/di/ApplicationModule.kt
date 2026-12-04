@@ -16,9 +16,13 @@ import com.msmobile.visitas.householder.HouseholderDao
 import com.msmobile.visitas.householder.HouseholderRepository
 import com.msmobile.visitas.preference.PreferenceDao
 import com.msmobile.visitas.preference.PreferenceRepository
+import com.msmobile.visitas.privacy.AndroidSentryController
+import com.msmobile.visitas.privacy.CrashReportingSharedPreferences
+import com.msmobile.visitas.privacy.SentryController
 import com.msmobile.visitas.serialization.LocalDateTimeAdapter
 import com.msmobile.visitas.serialization.SerializationFactory
 import com.msmobile.visitas.serialization.UUIDAdapter
+import com.msmobile.visitas.privacy.DataErasureDao
 import com.msmobile.visitas.summary.SummaryDao
 import com.msmobile.visitas.summary.SummaryRepository
 import com.msmobile.visitas.util.AddressProvider
@@ -177,6 +181,22 @@ class ApplicationModule {
 
     @Singleton
     @Provides
+    fun sentryController(@ApplicationContext context: Context): SentryController {
+        return AndroidSentryController(context)
+    }
+
+    @Singleton
+    @Provides
+    fun crashReportingSharedPreferences(
+        @ApplicationContext context: Context
+    ): CrashReportingSharedPreferences {
+        return CrashReportingSharedPreferences(
+            context.getSharedPreferences("privacy", Context.MODE_PRIVATE)
+        )
+    }
+
+    @Singleton
+    @Provides
     fun logger(): Logger {
         return DefaultLogger
     }
@@ -210,9 +230,10 @@ class ApplicationModule {
     fun calendarEventManager(
         @ApplicationContext context: Context,
         permissionChecker: PermissionChecker,
-        logger: Logger
+        logger: Logger,
+        dispatcherProvider: DispatcherProvider
     ): CalendarEventManager {
-        return CalendarEventManager(context, permissionChecker, logger)
+        return CalendarEventManager(context, permissionChecker, logger, dispatcherProvider)
     }
 
     @Singleton
@@ -325,6 +346,12 @@ class ApplicationModule {
     @Provides
     fun preferenceDao(roomDatabase: VisitasDatabase): PreferenceDao {
         return roomDatabase.preferenceDao()
+    }
+
+    @Provides
+    @Singleton
+    fun dataErasureDao(roomDatabase: VisitasDatabase): DataErasureDao {
+        return roomDatabase.dataErasureDao()
     }
 
     @Singleton

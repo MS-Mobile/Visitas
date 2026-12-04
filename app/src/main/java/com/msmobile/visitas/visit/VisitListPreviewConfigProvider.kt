@@ -174,6 +174,13 @@ internal class VisitListPreviewConfigProvider : PreviewParameterProvider<VisitLi
                     previewVisitListUiState.visitList[2],
                 )
             )
+        ),
+        VisitListPreviewConfig(
+            configName = "Online map off",
+            mainActivityUiState = previewMainActivityUiState,
+            summaryUiState = previewSummaryUiState,
+            // No map button in the top bar.
+            visitListUiState = previewVisitListUiState.copy(isOnlineMapEnabled = false)
         )
     )
 
