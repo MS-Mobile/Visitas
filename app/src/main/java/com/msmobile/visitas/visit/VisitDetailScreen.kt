@@ -66,7 +66,6 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -123,6 +122,7 @@ import com.msmobile.visitas.util.borderPadding
 import com.msmobile.visitas.util.floatingBarBottomPadding
 import com.msmobile.visitas.util.horizontalFieldPadding
 import com.msmobile.visitas.util.scaffold.AppScaffoldState
+import com.msmobile.visitas.util.scaffold.PublishChrome
 import com.msmobile.visitas.util.scaffold.DetailFooterAction
 import com.msmobile.visitas.util.scaffold.FloatingActionButtonAction
 import com.msmobile.visitas.util.scaffold.TopBarAction
@@ -170,7 +170,6 @@ private fun VisitDetailScreenContent(
     }
 
     val hasDrafts = uiState.hasDrafts
-    val chromeOwner = remember { Any() }
     val topNavigationActions = visitDetailTopNavigationActions(onNavigateUp = onNavigateUp)
     val topBarActions = visitDetailTopBarActions(onEvent = onEvent)
     val detailFooterActions = visitDetailFooterActions(
@@ -182,18 +181,14 @@ private fun VisitDetailScreenContent(
 
     // Keyed on subtitle, not Unit: the published actions and subtitle close over draft state, so
     // the chrome has to be re-published when that changes or the scaffold keeps stale values.
-    DisposableEffect(subtitle) {
-        appScaffoldState.setUiState(
-            owner = chromeOwner,
-            uiState = AppScaffoldState.UiState(
-                topNavigationActions = topNavigationActions,
-                topBarActions = topBarActions,
-                detailFooterActions = detailFooterActions,
-                floatingActionButtonActions = floatingActionButtonActions,
-                subtitle = subtitle
-            )
+    PublishChrome(appScaffoldState, key = subtitle) {
+        AppScaffoldState.UiState(
+            topNavigationActions = topNavigationActions,
+            topBarActions = topBarActions,
+            detailFooterActions = detailFooterActions,
+            floatingActionButtonActions = floatingActionButtonActions,
+            subtitle = subtitle
         )
-        onDispose { appScaffoldState.clearUiState(chromeOwner) }
     }
     VisitDetail(
         uiState = uiState,

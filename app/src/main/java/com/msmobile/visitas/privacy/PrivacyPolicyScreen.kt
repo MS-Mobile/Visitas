@@ -13,8 +13,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -30,6 +28,7 @@ import com.msmobile.visitas.util.IntentState
 import com.msmobile.visitas.util.borderPadding
 import com.msmobile.visitas.util.cardInnerPadding
 import com.msmobile.visitas.util.scaffold.AppScaffoldState
+import com.msmobile.visitas.util.scaffold.PublishChrome
 import com.msmobile.visitas.util.scaffold.topNavigationActions
 
 private data class PolicySection(@StringRes val heading: Int, @StringRes val body: Int)
@@ -51,13 +50,8 @@ fun PrivacyPolicyScreen(
     appScaffoldState: AppScaffoldState
 ) {
     val topNavigationActions = topNavigationActions(onNavigateUp = onNavigateUp)
-    val chromeOwner = remember { Any() }
-    DisposableEffect(Unit) {
-        appScaffoldState.setUiState(
-            owner = chromeOwner,
-            uiState = AppScaffoldState.UiState(topNavigationActions = topNavigationActions)
-        )
-        onDispose { appScaffoldState.clearUiState(chromeOwner) }
+    PublishChrome(appScaffoldState) {
+        AppScaffoldState.UiState(topNavigationActions = topNavigationActions)
     }
     PrivacyPolicyContent()
 }
