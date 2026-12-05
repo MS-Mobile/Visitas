@@ -70,6 +70,12 @@ private fun PrivacyNoticeContent(
             text = stringResource(R.string.privacy_notice_title),
             style = MaterialTheme.typography.headlineSmall
         )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = stringResource(R.string.privacy_notice_subtitle),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Spacer(modifier = Modifier.height(16.dp))
         listOf(
             R.string.privacy_notice_point_storage,

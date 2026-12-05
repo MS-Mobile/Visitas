@@ -200,7 +200,8 @@
         <item quantity="other">Os dados foram apagados, mas %d eventos não puderam ser removidos da sua agenda.</item>
     </plurals>
     <string name="address_lookup_disabled_message">Localização salva. A busca de endereço está desligada, então digite o endereço.</string>
-    <string name="privacy_notice_title">Seus dados ficam no seu celular</string>
+    <string name="privacy_notice_title">Boas-vindas ao Visitas</string>
+    <string name="privacy_notice_subtitle">Antes de começar, uma nota rápida sobre seus dados.</string>
     <string name="privacy_notice_point_storage">Visitas, moradores e anotações ficam guardados só neste celular.</string>
     <string name="privacy_notice_point_services">Relatórios de falhas, busca de endereço e imagens do mapa usam serviços online. Todos vêm ligados.</string>
     <string name="privacy_notice_point_controls">Você pode desligar cada um em Configurações → Privacidade.</string>

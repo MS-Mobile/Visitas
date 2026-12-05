@@ -201,7 +201,8 @@
         <item quantity="other">All data deleted, but %d calendar events couldn\'t be removed from your calendar.</item>
     </plurals>
     <string name="address_lookup_disabled_message">Location saved. Address lookup is off, so type the address.</string>
-    <string name="privacy_notice_title">Your data stays on your phone</string>
+    <string name="privacy_notice_title">Welcome to Visitas</string>
+    <string name="privacy_notice_subtitle">Before you start, a quick note about your data.</string>
     <string name="privacy_notice_point_storage">Visits, householders and notes are stored only on this phone.</string>
     <string name="privacy_notice_point_services">Crash reports, address lookup and map images use online services. All are on by default.</string>
     <string name="privacy_notice_point_controls">You can turn each of these off in Settings → Privacy.</string>

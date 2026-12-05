@@ -201,7 +201,8 @@
         <item quantity="other">Se borraron los datos, pero no se pudieron quitar %d eventos de tu calendario.</item>
     </plurals>
     <string name="address_lookup_disabled_message">Ubicación guardada. La búsqueda de dirección está desactivada, así que escribe la dirección.</string>
-    <string name="privacy_notice_title">Tus datos se quedan en tu teléfono</string>
+    <string name="privacy_notice_title">Te damos la bienvenida a Visitas</string>
+    <string name="privacy_notice_subtitle">Antes de empezar, una nota rápida sobre tus datos.</string>
     <string name="privacy_notice_point_storage">Las visitas, los residentes y las notas se guardan solo en este teléfono.</string>
     <string name="privacy_notice_point_services">Los informes de fallos, la búsqueda de dirección y las imágenes del mapa usan servicios en línea. Todos vienen activados.</string>
     <string name="privacy_notice_point_controls">Puedes desactivar cada uno en Configuración → Privacidad.</string>
