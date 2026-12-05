@@ -7,15 +7,19 @@
 #   app/src/screenshotTestDebug/reference/com/msmobile/visitas/<pkg>/<Test>/
 # with generated filenames of the form
 #   <Method>$app_Phone_<themeHash>_<contentHash>_<index>.png
-# where <themeHash> encodes the device/theme config (266ff7ee == light) and
-# <index> is the position of the preview in its PreviewParameterProvider.
+# where <Method> is the @PreviewTest function, <themeHash> encodes the
+# device/theme config (266ff7ee == light) and <index> is the position of the
+# preview in its PreviewParameterProvider. One test class (one directory) can
+# hold several methods, so each manifest row names its method as well.
 #
 # We curate a handful of light-theme screens into readable filenames so the
 # README isn't coupled to those generated paths. Regenerate the references
 # first with:  ./gradlew :app:updateDebugScreenshotTest
 #
-# The (dir, index) pairs below map to the providers in:
-#   VisitListPreviewConfigProvider.kt / VisitDetailPreviewConfigProvider.kt
+# The (method, index) pairs below map to the providers in:
+#   VisitListPreviewConfigProvider.kt / VisitDetailPreviewConfigProvider.kt /
+#   ConversationListPreviewConfigProvider.kt /
+#   ConversationDetailPreviewConfigProvider.kt / SettingsPreviewConfigProvider.kt
 # If you reorder those providers, update the indices here to match.
 
 set -eu
@@ -34,16 +38,16 @@ fi
 
 mkdir -p "$DEST"
 
-# dest filename | reference test dir (under REF_ROOT) | preview index
+# dest filename | reference test dir (under REF_ROOT) | test method | preview index
 status=0
-while IFS='|' read -r name dir index; do
+while IFS='|' read -r name dir method index; do
 	[ -z "$name" ] && continue
 	case "$name" in \#*) continue ;; esac
 
 	# shellcheck disable=SC2086
-	set -- "$REF_ROOT/$dir"/*_"${LIGHT_THEME}"_*_"${index}".png
+	set -- "$REF_ROOT/$dir/$method"'$app_Phone_'"${LIGHT_THEME}"_*_"${index}".png
 	if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then
-		echo "  x $name: expected exactly one reference for '$dir' index $index, found $#" >&2
+		echo "  x $name: expected exactly one reference for '$dir/$method' index $index, found $#" >&2
 		status=1
 		continue
 	fi
@@ -51,13 +55,13 @@ while IFS='|' read -r name dir index; do
 	cp "$1" "$DEST/$name"
 	echo "  + $name"
 done <<'MANIFEST'
-visit-list.png|visit/VisitListScreenshotTest|0
-visit-list-address-options.png|visit/VisitListScreenshotTest|9
-visit-detail.png|visit/VisitDetailScreenshotTest|0
-visit-phone-options.png|visit/VisitDetailScreenshotTest|14
-conversation-list.png|conversation/ConversationListScreenshotTest|0
-conversation-detail.png|conversation/ConversationDetailScreenshotTest|0
-settings.png|settings/SettingsScreenshotTest|0
+visit-list.png|visit/VisitListScreenshotTest|VisitListScreenPreviewTest|0
+visit-list-address-options.png|visit/VisitListScreenshotTest|VisitListScreenPreviewTest|9
+visit-detail.png|visit/VisitDetailScreenshotTest|VisitDetailScreenPreviewTest|0
+visit-phone-options.png|visit/VisitDetailScreenshotTest|VisitDetailScreenPreviewTest|14
+conversation-list.png|conversation/ConversationListScreenshotTest|ConversationListScreenPreviewTest|0
+conversation-detail.png|conversation/ConversationDetailScreenshotTest|ConversationDetailScreenPreviewTest|0
+settings.png|settings/SettingsScreenshotTest|SettingsScreenPreviewTest|0
 MANIFEST
 
 if [ "$status" -ne 0 ]; then
