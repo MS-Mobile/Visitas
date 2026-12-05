@@ -143,7 +143,7 @@ fun VisitDetailScreen(
     val uiState: VisitDetailViewModel.UiState by viewModel.uiState.collectAsStateWithLifecycle()
     val onEvent = viewModel::onEvent
     val onNavigateToSettings = {
-        onNavigate(AppDestination.Settings)
+        navigateToCalendarSettings(onNavigate)
     }
     VisitDetailScreenContent(
         householderId = householderId,
