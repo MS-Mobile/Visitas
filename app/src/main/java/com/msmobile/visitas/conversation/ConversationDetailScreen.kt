@@ -32,7 +32,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -47,6 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.msmobile.visitas.AppScaffold
 import com.msmobile.visitas.navigation.AppDestination
 import com.msmobile.visitas.util.scaffold.AppScaffoldState
+import com.msmobile.visitas.util.scaffold.PublishChrome
 import com.msmobile.visitas.util.scaffold.DetailFooterAction
 import com.msmobile.visitas.util.scaffold.FloatingActionButtonAction
 import com.msmobile.visitas.R
@@ -100,7 +100,6 @@ private fun ConversationDetailScreenContent(
     LaunchedEffect(key1 = null) {
         onEvent(ConversationDetailViewModel.UiEvent.ViewCreated(firstConversationId))
     }
-    val chromeOwner = remember { Any() }
     val topNavigationActions = conversationDetailTopNavigationActions(onNavigateUp = onNavigateUp)
     val topBarActions = conversationDetailTopBarActions(onEvent = onEvent)
     val detailFooterActions = conversationDetailFooterActions(
@@ -113,18 +112,14 @@ private fun ConversationDetailScreenContent(
 
     // Keyed on subtitle, not Unit: the published actions and subtitle close over draft state, so
     // the chrome has to be re-published when that changes or the scaffold keeps stale values.
-    DisposableEffect(subtitle) {
-        appScaffoldState.setUiState(
-            owner = chromeOwner,
-            uiState = AppScaffoldState.UiState(
-                topNavigationActions = topNavigationActions,
-                topBarActions = topBarActions,
-                detailFooterActions = detailFooterActions,
-                floatingActionButtonActions = floatingActionButtonActions,
-                subtitle = subtitle
-            )
+    PublishChrome(appScaffoldState, key = subtitle) {
+        AppScaffoldState.UiState(
+            topNavigationActions = topNavigationActions,
+            topBarActions = topBarActions,
+            detailFooterActions = detailFooterActions,
+            floatingActionButtonActions = floatingActionButtonActions,
+            subtitle = subtitle
         )
-        onDispose { appScaffoldState.clearUiState(chromeOwner) }
     }
     ConversationItems(
         uiState = uiState,

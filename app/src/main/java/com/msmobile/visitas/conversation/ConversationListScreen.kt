@@ -17,10 +17,8 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -32,6 +30,7 @@ import com.msmobile.visitas.AppScaffold
 import com.msmobile.visitas.R
 import com.msmobile.visitas.navigation.AppDestination
 import com.msmobile.visitas.util.scaffold.AppScaffoldState
+import com.msmobile.visitas.util.scaffold.PublishChrome
 import com.msmobile.visitas.util.scaffold.TopNavigationAction
 import com.msmobile.visitas.util.scaffold.settingsTopMenuActions
 import com.msmobile.visitas.ui.theme.PreviewFoldable
@@ -59,16 +58,11 @@ fun ConversationListScreen(
     val topMenuActions = settingsTopMenuActions(
         onNavigateToSettings = { onNavigate(AppDestination.Settings) }
     )
-    val chromeOwner = remember { Any() }
-    DisposableEffect(Unit) {
-        appScaffoldState.setUiState(
-            owner = chromeOwner,
-            uiState = AppScaffoldState.UiState(
-                topNavigationActions = topNavigationActions,
-                topMenuActions = topMenuActions
-            )
+    PublishChrome(appScaffoldState) {
+        AppScaffoldState.UiState(
+            topNavigationActions = topNavigationActions,
+            topMenuActions = topMenuActions
         )
-        onDispose { appScaffoldState.clearUiState(chromeOwner) }
     }
 
     LaunchedEffect(key1 = null) {

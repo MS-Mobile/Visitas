@@ -1,20 +1,19 @@
 package com.msmobile.visitas.util.scaffold
 
-import com.msmobile.visitas.navigation.AppDestination
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Test
-import java.util.UUID
 
 class AppScaffoldStateHolderTest {
-    private val detail = AppDestination.VisitDetail(householderId = UUID(0, 1))
-    private val list = AppDestination.VisitList
+    // Navigation 3 content keys; the holder treats them as opaque.
+    private val detail = "VisitDetail(householderId=1)"
+    private val list = "VisitList"
     private val detailChrome = AppScaffoldState.UiState(subtitle = "detail")
     private val listChrome = AppScaffoldState.UiState(subtitle = "list")
 
     @Test
-    fun `stateFor returns the same state for the same destination`() {
+    fun `stateFor returns the same state for the same entry`() {
         // Arrange
         val holder = AppScaffoldStateHolder()
 
@@ -27,82 +26,60 @@ class AppScaffoldStateHolderTest {
     }
 
     @Test
-    fun `screen below publishing during predictive back does not replace the top screen chrome`() {
+    fun `each entry publishes to its own state`() {
         // Arrange
         val holder = AppScaffoldStateHolder()
-        val detailOwner = Any()
-        val listOwner = Any()
-        holder.stateFor(detail).setUiState(detailOwner, detailChrome)
 
         // Act
-        holder.stateFor(list).setUiState(listOwner, listChrome)
+        holder.stateFor(detail).uiState = detailChrome
+        holder.stateFor(list).uiState = listChrome
+
+        // Assert
+        assertEquals(detailChrome, holder.stateFor(detail).uiState)
+        assertEquals(listChrome, holder.stateFor(list).uiState)
+    }
+
+    @Test
+    fun `an entry keeps its chrome until it is removed`() {
+        // Arrange
+        val holder = AppScaffoldStateHolder()
+        holder.stateFor(detail).uiState = detailChrome
+
+        // Act
+        holder.remove(list)
 
         // Assert
         assertEquals(detailChrome, holder.stateFor(detail).uiState)
     }
 
     @Test
-    fun `cancelled predictive back keeps the top screen chrome`() {
+    fun `an entry pushed again after it was removed gets a fresh state`() {
         // Arrange
         val holder = AppScaffoldStateHolder()
-        val detailOwner = Any()
-        val listOwner = Any()
-        holder.stateFor(detail).setUiState(detailOwner, detailChrome)
-        holder.stateFor(list).setUiState(listOwner, listChrome)
+        val removed = holder.stateFor(detail)
+        removed.uiState = detailChrome
 
         // Act
-        holder.stateFor(list).clearUiState(listOwner)
-
-        // Assert
-        assertEquals(detailChrome, holder.stateFor(detail).uiState)
-    }
-
-    @Test
-    fun `retainOnly drops states of destinations no longer on a back stack`() {
-        // Arrange
-        val holder = AppScaffoldStateHolder()
-        val listState = holder.stateFor(list)
-        val detailState = holder.stateFor(detail)
-
-        // Act
-        holder.retainOnly(listOf(list))
-
-        // Assert
-        assertSame(listState, holder.stateFor(list))
-        assertNotSame(detailState, holder.stateFor(detail))
-    }
-
-    @Test
-    fun `destination reopened while its screen is still leaving keeps that screen chrome`() {
-        // Arrange: the screen published its chrome, then was popped. It stays composed (and keeps
-        // owning the chrome) until its exit animation ends, and it does not publish again if the
-        // same destination is pushed back before then.
-        val holder = AppScaffoldStateHolder()
-        val detailOwner = Any()
-        holder.stateFor(detail).setUiState(detailOwner, detailChrome)
-        holder.retainOnly(listOf(list))
-
-        // Act
+        holder.remove(detail)
         val reopened = holder.stateFor(detail)
 
         // Assert
-        assertEquals(detailChrome, reopened.uiState)
+        assertNotSame(removed, reopened)
+        assertEquals(AppScaffoldState.UiState(), reopened.uiState)
     }
 
     @Test
-    fun `retainOnly drops a popped destination once its screen has cleared its chrome`() {
+    fun `holders of different back stacks do not share an entry's state`() {
         // Arrange
-        val holder = AppScaffoldStateHolder()
-        val detailOwner = Any()
-        val detailState = holder.stateFor(detail)
-        detailState.setUiState(detailOwner, detailChrome)
-        holder.retainOnly(listOf(list))
+        val visitsTab = AppScaffoldStateHolder()
+        val conversationsTab = AppScaffoldStateHolder()
+        visitsTab.stateFor(detail).uiState = detailChrome
 
         // Act
-        detailState.clearUiState(detailOwner)
-        holder.retainOnly(listOf(list))
+        conversationsTab.remove(detail)
 
         // Assert
-        assertNotSame(detailState, holder.stateFor(detail))
+        assertNotSame(visitsTab.stateFor(detail), conversationsTab.stateFor(detail))
+        assertEquals(detailChrome, visitsTab.stateFor(detail).uiState)
     }
 }
