@@ -90,6 +90,7 @@ fun AppScaffold(
 
         is AppDestination.Settings -> stringResource(id = R.string.settings)
         is AppDestination.SettingsPrivacy -> stringResource(id = R.string.settings_section_privacy)
+        is AppDestination.SettingsDeleteAllData -> stringResource(id = R.string.delete_all_data)
         is AppDestination.SettingsBackup -> stringResource(id = R.string.settings_section_backup)
         is AppDestination.SettingsMap -> stringResource(id = R.string.settings_section_map)
         is AppDestination.SettingsCalendar -> stringResource(id = R.string.settings_section_calendar)

@@ -189,6 +189,12 @@
     <string name="delete_all_data_confirm">Borrar</string>
     <string name="delete_all_data_success">Se borraron todos los datos</string>
     <string name="delete_all_data_failure">No se pudieron borrar los datos. No se eliminó nada.</string>
+    <string name="settings_delete_all_data_summary">Eliminar todo lo que la app guarda en este teléfono</string>
+    <string name="delete_all_data_erased_heading">Se borra de este teléfono</string>
+    <string name="delete_all_data_erased_body">• Visitas, residentes y conversaciones, con sus notas y ubicaciones guardadas\n• Eventos que la app agregó a tu calendario</string>
+    <string name="delete_all_data_kept_heading">No se ve afectado</string>
+    <string name="delete_all_data_kept_body">• Copias de seguridad que guardaste o compartiste\n• Informes de fallos ya enviados\n• Tu configuración</string>
+    <string name="delete_all_data_undo_warning">No se puede deshacer. Para conservar una copia, primero crea una copia de seguridad en Configuración → Copia de seguridad.</string>
     <plurals name="delete_all_data_calendar_events_left">
         <item quantity="one">Se borraron los datos, pero no se pudo quitar %d evento de tu calendario.</item>
         <item quantity="many">Se borraron los datos, pero no se pudieron quitar %d eventos de tu calendario.</item>
@@ -212,7 +218,7 @@
     <string name="privacy_policy_leaves_heading">Lo que sale de tu teléfono</string>
     <string name="privacy_policy_leaves_body">Algunas funciones usan servicios en línea. Estas tres se pueden desactivar en Configuración → Privacidad:\n• Google recibe las coordenadas de una ubicación cuando la búsqueda de dirección completa una dirección.\n• Los proveedores de imágenes del mapa (OpenFreeMap, OpenStreetMap y CARTO) ven qué zona del mapa estás mirando. No reciben nombres, notas ni tu lista de visitas.\n• Sentry recibe informes de fallos y diagnósticos, como el modelo del dispositivo y lo que la app estaba haciendo. Nunca recibe capturas de pantalla ni lo que se muestra en pantalla.\n\nEstas solo envían algo cuando las usas:\n• Cuando tocas el botón de navegación, la dirección se envía a la app de navegación que elijas, como Google Maps o Uber.\n• Cuando tocas el botón de WhatsApp, el número de teléfono del residente se envía a WhatsApp.\n• Cuando tocas Llamar o Mensaje, el número de teléfono del residente se pasa a la app de teléfono o de mensajes que elijas.\n• Cuando copias los datos de una visita, van a la app donde los pegues.\n• Si activas “Agregar visitas al calendario”, cada revisita y estudio bíblico se agrega al calendario que elijas, con el nombre del residente y el tema. Tu app de calendario puede sincronizarlo con tu cuenta, como Google Calendar.\n• Si le preguntas a Gemini sobre tus visitas, Gemini recibe los nombres, las direcciones, los temas, las fechas y los tipos de visita que pida y los trata según los términos de Google.</string>
     <string name="privacy_policy_controls_heading">Tus controles</string>
-    <string name="privacy_policy_controls_body">En Configuración → Privacidad puedes desactivar los informes de fallos, la búsqueda de dirección y el mapa en línea, y borrar todos los datos de este teléfono en cualquier momento. Los eventos del calendario se controlan con “Agregar visitas al calendario”, en Configuración → Calendario.</string>
+    <string name="privacy_policy_controls_body">En Configuración → Privacidad puedes desactivar los informes de fallos, la búsqueda de dirección y el mapa en línea en cualquier momento. Al final de esa pantalla, “Borrar todos los datos” elimina todo lo que la app guarda en este teléfono, incluidos los eventos que agregó al calendario. Los eventos del calendario se controlan con “Agregar visitas al calendario”, en Configuración → Calendario.</string>
     <string name="privacy_policy_people_heading">Personas que visitas</string>
     <string name="privacy_policy_people_body">La app guarda información sobre otras personas. Registra solo lo que necesitas para tus visitas y borra los residentes y las notas que ya no necesites.</string>
     <string name="privacy_policy_rights_heading">Tus derechos</string>

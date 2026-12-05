@@ -36,6 +36,10 @@ sealed interface AppDestination : NavKey {
     @Serializable
     data object SettingsPrivacy : AppDestination
 
+    /** Reached from the bottom of the Privacy screen. */
+    @Serializable
+    data object SettingsDeleteAllData : AppDestination
+
     @Serializable
     data object SettingsBackup : AppDestination
 
@@ -51,12 +55,13 @@ sealed interface AppDestination : NavKey {
 
 /**
  * The Settings hub and its sub-screens. They show no visit or conversation, so Delete all data
- * leaves them open — the Privacy screen has to stay to report how the deletion went.
+ * leaves them open — the Delete all data screen has to stay to report how the deletion went.
  */
 val AppDestination.isSettings: Boolean
     get() = when (this) {
         AppDestination.Settings,
         AppDestination.SettingsPrivacy,
+        AppDestination.SettingsDeleteAllData,
         AppDestination.SettingsBackup,
         AppDestination.SettingsMap,
         AppDestination.SettingsCalendar -> true
