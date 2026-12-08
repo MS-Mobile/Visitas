@@ -33,7 +33,7 @@ play-services = "21.4.0"
 room = "2.8.5"
 screenshot-validation-api = "0.0.1-alpha17"
 security-crypto = "1.1.0"
-sentry = "8.65.0"
+sentry = "8.65.1"
 sentry-gradle-plugin = "6.27.0"
 webkit = "1.17.0"
 
