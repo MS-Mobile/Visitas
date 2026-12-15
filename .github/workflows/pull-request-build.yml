@@ -30,6 +30,12 @@ jobs:
         with:
           java-version: '21'
           distribution: 'jetbrains'
+        env:
+          # setup-java v4 resolves JetBrains Runtime versions through the GitHub API and only
+          # authenticates that call with GITHUB_TOKEN from the environment (not its `token`
+          # input). Without it the request is anonymous and fails on the shared runner IP's
+          # rate limit ("API rate limit exceeded for <ip>").
+          GITHUB_TOKEN: ${{ github.token }}
 
       - name: Create Google Services JSON
         env:
