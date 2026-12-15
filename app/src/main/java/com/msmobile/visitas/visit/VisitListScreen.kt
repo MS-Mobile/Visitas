@@ -1109,7 +1109,7 @@ private fun VisitSubjectRow(
     val context = LocalContext.current
     val linkColor = MaterialTheme.colorScheme.primary
     val subjectPreview = remember(visit.subjectPreview, linkColor) {
-        annotateMarkdownLinks(visit.subjectPreview, linkColor) { url ->
+        annotateMarkdown(visit.subjectPreview, linkColor) { url ->
             context.launchUrl(url)
         }
     }

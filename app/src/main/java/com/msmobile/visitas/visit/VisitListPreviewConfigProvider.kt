@@ -181,6 +181,24 @@ internal class VisitListPreviewConfigProvider : PreviewParameterProvider<VisitLi
             summaryUiState = previewSummaryUiState,
             // No map button in the top bar.
             visitListUiState = previewVisitListUiState.copy(isOnlineMapEnabled = false)
+        ),
+        VisitListPreviewConfig(
+            configName = "Markdown formatted subject",
+            mainActivityUiState = previewMainActivityUiState,
+            summaryUiState = previewSummaryUiState,
+            visitListUiState = previewVisitListUiState.copy(
+                visitList = listOf(
+                    previewVisitListUiState.visitList[0].copy(
+                        subjectPreview = "**God's Kingdom** — *Daniel 2:44*"
+                    ),
+                    previewVisitListUiState.visitList[1].copy(
+                        subjectPreview = "- Read ~~Matthew 5~~ Matthew 6:9, 10"
+                    ),
+                    previewVisitListUiState.visitList[2].copy(
+                        subjectPreview = "**[Who is Jesus Christ?](https://wol.jw.org)** — Luke 1:31-33"
+                    ),
+                )
+            )
         )
     )
 

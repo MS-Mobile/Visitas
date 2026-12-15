@@ -949,8 +949,12 @@ private fun LazyItemScope.VisitSubjectDropdownList(
 
     val context = LocalContext.current
     val linkColor = MaterialTheme.colorScheme.primary
-    val markdownLinkTransformation = remember(linkColor) {
-        MarkdownLinkVisualTransformation(linkColor)
+    val markerColor = MaterialTheme.colorScheme.outline
+    val markdownTransformation = remember(linkColor, markerColor) {
+        MarkdownVisualTransformation(
+            linkColor = linkColor,
+            markerColor = markerColor
+        )
     }
 
     Column(modifier = modifier) {
@@ -990,7 +994,7 @@ private fun LazyItemScope.VisitSubjectDropdownList(
                 Text(text = stringResource(id = R.string.visit_subject))
             },
             colors = EditableTextFieldColors,
-            visualTransformation = markdownLinkTransformation,
+            visualTransformation = markdownTransformation,
             onValueChange = { value ->
                 val result = interceptMarkdownLinkEdit(textFieldValueState, value)
 
