@@ -12,7 +12,7 @@ class MarkdownLinkAnnotatedStringTest {
 
     @Test
     fun `plain text is returned unchanged without annotations`() {
-        val result = annotateMarkdownLinks("just a plain subject", linkColor) {}
+        val result = annotateMarkdown("just a plain subject", linkColor) {}
 
         assertEquals("just a plain subject", result.text)
         assertTrue(result.getLinkAnnotations(0, result.length).isEmpty())
@@ -21,7 +21,7 @@ class MarkdownLinkAnnotatedStringTest {
     @Test
     fun `link token renders as styled label`() {
         val result =
-            annotateMarkdownLinks("call [John](https://example.com) today", linkColor) {}
+            annotateMarkdown("call [John](https://example.com) today", linkColor) {}
 
         assertEquals("call John today", result.text)
 
@@ -40,7 +40,7 @@ class MarkdownLinkAnnotatedStringTest {
     @Test
     fun `clicking the annotation invokes callback with url`() {
         var clickedUrl: String? = null
-        val result = annotateMarkdownLinks("[Maps](https://maps.google.com)", linkColor) {
+        val result = annotateMarkdown("[Maps](https://maps.google.com)", linkColor) {
             clickedUrl = it
         }
 
@@ -53,7 +53,7 @@ class MarkdownLinkAnnotatedStringTest {
 
     @Test
     fun `multiple links keep surrounding text`() {
-        val result = annotateMarkdownLinks("[a](x) and [b](y)!", linkColor) {}
+        val result = annotateMarkdown("[a](x) and [b](y)!", linkColor) {}
 
         assertEquals("a and b!", result.text)
 
@@ -69,7 +69,7 @@ class MarkdownLinkAnnotatedStringTest {
 
     @Test
     fun `malformed syntax stays plain text`() {
-        val result = annotateMarkdownLinks("[a] (x)", linkColor) {}
+        val result = annotateMarkdown("[a] (x)", linkColor) {}
 
         assertEquals("[a] (x)", result.text)
         assertTrue(result.getLinkAnnotations(0, result.length).isEmpty())

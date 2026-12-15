@@ -7,7 +7,7 @@ import junit.framework.TestCase.assertEquals
 import org.junit.Test
 
 class MarkdownLinkOffsetMappingTest {
-    private val transformation = MarkdownLinkVisualTransformation(linkColor = Color.Blue)
+    private val transformation = MarkdownVisualTransformation(linkColor = Color.Blue)
 
     // Token occupies [3, 23); renders as "go Maps now" with the label at [3, 7)
     private val original = "go [Maps](https://m.co) now"

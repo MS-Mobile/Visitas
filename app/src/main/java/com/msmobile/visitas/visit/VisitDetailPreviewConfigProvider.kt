@@ -281,6 +281,23 @@ internal class VisitDetailPreviewConfigProvider :
             ),
             isDarkMode = false
         ),
+        VisitDetailPreviewConfig(
+            configName = "Subject with markdown formatting",
+            mainActivityUiState = previewMainActivityUiState,
+            householderId = UUID.randomUUID(),
+            uiState = previewVisitDetailUiState.copy(
+                visitList = listOf(
+                    previewFirstVisitUiState.copy(
+                        editable = previewFirstVisitUiState.editable.copy(
+                            subject = "**God's Kingdom** — *Daniel 2:44*\n" +
+                                "- Read ~~Matthew 5~~ Matthew 6:9, 10\n" +
+                                "- Leave the [brochure](https://www.jw.org)"
+                        )
+                    )
+                )
+            ),
+            isDarkMode = false
+        ),
     )
 
     override fun getDisplayName(index: Int): String {
