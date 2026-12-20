@@ -206,6 +206,12 @@ dependencies {
     ksp(libs.moshi.kotlin.codegen)
     ksp(libs.dagger.compiler)
     ksp(libs.hilt.compiler)
+    constraints {
+        // Dagger lags behind Kotlin releases, and its bundled kotlin-metadata-jvm rejects classes
+        // compiled by a newer Kotlin: https://github.com/google/dagger/issues/5415
+        ksp(libs.kotlin.metadata.jvm)
+        kspAndroidTest(libs.kotlin.metadata.jvm)
+    }
     testImplementation(platform(libs.kotlinx.coroutines.bom))
     testImplementation(libs.junit)
     testImplementation(libs.mockito.core)
