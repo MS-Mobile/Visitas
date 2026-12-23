@@ -1106,7 +1106,10 @@ private fun VisitDateRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (visit.isAgreed && !visit.isDone && !isLoading) {
-            AgreedVisitDate(date = visit.date.toString(locale))
+            AgreedVisitDate(
+                date = visit.date.toString(locale),
+                isOverdue = visit.hasToBeRescheduled
+            )
         } else {
             Text(
                 modifier = Modifier.textShimmer(isLoading),
@@ -1118,14 +1121,28 @@ private fun VisitDateRow(
     }
 }
 
-/** A solid date, so a visit the householder is expecting stands out from one merely planned. */
+/**
+ * A solid date, so a visit the householder is expecting stands out from one merely planned. It turns
+ * red once the date has passed without the visit being done.
+ */
 @Composable
-private fun AgreedVisitDate(date: String) {
+private fun AgreedVisitDate(date: String, isOverdue: Boolean) {
+    val containerColor = if (isOverdue) {
+        MaterialTheme.colorScheme.error
+    } else {
+        MaterialTheme.colorScheme.primary
+    }
+    val contentColor = if (isOverdue) {
+        MaterialTheme.colorScheme.onError
+    } else {
+        MaterialTheme.colorScheme.onPrimary
+    }
+    val textResId = if (isOverdue) R.string.agreed_visit_date_overdue else R.string.agreed_visit_date
     Surface(
         modifier = Modifier.padding(vertical = 2.dp),
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary
+        color = containerColor,
+        contentColor = contentColor
     ) {
         Row(
             modifier = Modifier.padding(start = 8.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
@@ -1138,9 +1155,9 @@ private fun AgreedVisitDate(date: String) {
                 contentDescription = null
             )
             Text(
-                text = stringResource(R.string.agreed_visit_date, date),
+                text = stringResource(textResId, date),
                 style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium
+                fontWeight = if (isOverdue) FontWeight.Bold else FontWeight.Medium
             )
         }
     }
@@ -1209,12 +1226,21 @@ private fun nextDayOfWeekLabel(dayOfWeek: DayOfWeek): Int = when (dayOfWeek) {
 
 /** Shown before an agreed visit is moved: someone is expecting it, and moving it ends the agreement. */
 @Composable
-private fun AgreedVisitNote(householderName: String) {
-    val contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+private fun AgreedVisitNote(householderName: String, isOverdue: Boolean) {
+    val containerColor = if (isOverdue) {
+        MaterialTheme.colorScheme.errorContainer
+    } else {
+        MaterialTheme.colorScheme.primaryContainer
+    }
+    val contentColor = if (isOverdue) {
+        MaterialTheme.colorScheme.onErrorContainer
+    } else {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.primaryContainer)
+            .background(containerColor)
             .padding(horizontal = 12.dp, vertical = 8.dp)
             .widthIn(max = AGREED_NOTE_MAX_WIDTH)
     ) {
@@ -1236,7 +1262,7 @@ private fun AgreedVisitNote(householderName: String) {
             )
         }
         Text(
-            text = householderExpectingYou(householderName),
+            text = householderExpectingYou(householderName, isOverdue),
             style = MaterialTheme.typography.bodyMedium,
             color = contentColor
         )
@@ -1264,7 +1290,10 @@ private fun PendingVisitDropdown(
             text = stringResource(id = R.string.visit_reschedule)
         )
         if (visit.isAgreed) {
-            AgreedVisitNote(householderName = visit.householderName)
+            AgreedVisitNote(
+                householderName = visit.householderName,
+                isOverdue = visit.hasToBeRescheduled
+            )
         }
         HorizontalDivider()
         DropdownMenuItem(text = {

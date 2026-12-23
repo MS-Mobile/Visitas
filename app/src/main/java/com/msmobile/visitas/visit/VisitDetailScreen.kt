@@ -63,6 +63,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -392,6 +393,7 @@ private fun VisitDetail(
                     VisitItem(
                         visit = visit,
                         householderName = uiState.householder.name,
+                        isOverdue = uiState.isOverdue(visit),
                         conversationList = uiState.conversationList,
                         visitTypeList = uiState.visitTypeList,
                         onEvent = onEvent
@@ -825,6 +827,7 @@ private fun PreferredTimeDropdown(
 private fun LazyItemScope.VisitItem(
     visit: VisitDetailViewModel.VisitState,
     householderName: String,
+    isOverdue: Boolean,
     conversationList: List<VisitDetailViewModel.ConversationState>,
     visitTypeList: List<VisitDetailViewModel.VisitTypeState>,
     onEvent: (VisitDetailViewModel.UiEvent) -> Unit
@@ -885,6 +888,7 @@ private fun LazyItemScope.VisitItem(
         VisitAgreedRow(
             visit = visit,
             householderName = householderName,
+            isOverdue = isOverdue,
             onEvent = onEvent
         )
         HorizontalDivider()
@@ -1068,32 +1072,44 @@ private fun LazyItemScope.VisitSubjectDropdownList(
     }
 }
 
-/** Tells a time settled with the householder, which has to be kept, from one the user just planned. */
+/**
+ * Tells a time settled with the householder, which has to be kept, from one the user just planned.
+ * It turns red when an agreed visit is overdue.
+ */
 @Composable
 private fun VisitAgreedRow(
     visit: VisitDetailViewModel.VisitState,
     householderName: String,
+    isOverdue: Boolean,
     onEvent: (VisitDetailViewModel.UiEvent) -> Unit
 ) {
-    val containerColor = if (visit.isAgreed) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        MaterialTheme.colorScheme.surfaceContainer
+    val containerColor = when {
+        visit.isAgreed && isOverdue -> MaterialTheme.colorScheme.errorContainer
+        visit.isAgreed -> MaterialTheme.colorScheme.primaryContainer
+        else -> MaterialTheme.colorScheme.surfaceContainer
     }
-    val titleColor = if (visit.isAgreed) {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurface
+    val titleColor = when {
+        visit.isAgreed && isOverdue -> MaterialTheme.colorScheme.onErrorContainer
+        visit.isAgreed -> MaterialTheme.colorScheme.onPrimaryContainer
+        else -> MaterialTheme.colorScheme.onSurface
     }
-    val supportingColor = if (visit.isAgreed) {
-        MaterialTheme.colorScheme.onPrimaryContainer
+    val supportingColor = when {
+        visit.isAgreed && isOverdue -> MaterialTheme.colorScheme.onErrorContainer
+        visit.isAgreed -> MaterialTheme.colorScheme.onPrimaryContainer
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val switchColors = if (isOverdue) {
+        SwitchDefaults.colors(
+            checkedTrackColor = MaterialTheme.colorScheme.error,
+            checkedThumbColor = MaterialTheme.colorScheme.onError
+        )
     } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
+        SwitchDefaults.colors()
     }
     val supportingText = when {
         // Nobody is waiting for a visit that already happened.
         visit.isDone -> null
-        visit.isAgreed -> householderExpectingYou(householderName)
+        visit.isAgreed -> householderExpectingYou(householderName, isOverdue)
         else -> stringResource(R.string.visit_not_agreed_hint)
     }
     Row(
@@ -1131,7 +1147,7 @@ private fun VisitAgreedRow(
                 )
             }
         }
-        Switch(checked = visit.isAgreed, onCheckedChange = null)
+        Switch(checked = visit.isAgreed, onCheckedChange = null, colors = switchColors)
     }
 }
 

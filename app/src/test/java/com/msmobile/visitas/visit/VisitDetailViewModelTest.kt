@@ -1179,6 +1179,23 @@ class VisitDetailViewModelTest {
     }
 
     @Test
+    fun `a visit is overdue from the day after its date until it is done`() {
+        // Arrange
+        val viewModel = createViewModel()
+        viewModel.onEvent(VisitDetailViewModel.UiEvent.ViewCreated(householderId = HOUSEHOLDER_ID))
+        val uiState = viewModel.uiState.value
+        val template = uiState.visitList.first()
+        fun visitOn(date: LocalDateTime, isDone: Boolean = false) =
+            template.copy(editable = template.editable.copy(date = date, isDone = isDone))
+
+        // Assert
+        assertTrue(uiState.isOverdue(visitOn(TEST_DATE_TIME.minusDays(1))))
+        assertFalse(uiState.isOverdue(visitOn(TEST_DATE_TIME.minusDays(1), isDone = true)))
+        assertFalse(uiState.isOverdue(visitOn(TEST_DATE_TIME.minusHours(1))))
+        assertFalse(uiState.isOverdue(visitOn(TEST_DATE_TIME.plusDays(1))))
+    }
+
+    @Test
     fun `agreeing on the new date dismisses the rescheduled notice`() {
         // Arrange
         val viewModel = createViewModel(liveVisits = createVisitList().map { it.copy(isAgreed = true) })

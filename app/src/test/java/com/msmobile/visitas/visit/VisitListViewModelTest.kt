@@ -1031,6 +1031,27 @@ class VisitListViewModelTest {
     }
 
     @Test
+    fun `an agreed visit is overdue from the day after its date`() {
+        // Arrange
+        val viewModel = createViewModel(
+            now = LocalDate.of(2026, 9, 23),
+            visits = listOf(
+                createVisitHouseholder(date = LocalDateTime.of(2026, 9, 22, 19, 30)).copy(isAgreed = true),
+                createVisitHouseholder(date = LocalDateTime.of(2026, 9, 23, 0, 0)).copy(isAgreed = true)
+            )
+        )
+
+        // Act
+        viewModel.onEvent(VisitListViewModel.UiEvent.ViewCreated)
+
+        // Assert
+        val overdueByDay = viewModel.uiState.value.visitList.associate {
+            it.date.dayOfMonth to it.hasToBeRescheduled
+        }
+        assertEquals(mapOf(22 to true, 23 to false), overdueByDay)
+    }
+
+    @Test
     fun `rescheduling a visit that was not agreed shows no notice`() {
         // Arrange
         val viewModel = createViewModel(

@@ -323,6 +323,20 @@ internal class VisitDetailPreviewConfigProvider :
             ),
             isDarkMode = false
         ),
+        VisitDetailPreviewConfig(
+            configName = "Agreed Visit Overdue",
+            mainActivityUiState = previewMainActivityUiState,
+            householderId = UUID.randomUUID(),
+            uiState = previewVisitDetailUiState.copy(
+                visitList = listOf(
+                    previewReturnVisit.copy(
+                        editable = previewReturnVisit.editable.copy(isAgreed = true)
+                    )
+                ),
+                today = previewDate2.toLocalDate().plusDays(1)
+            ),
+            isDarkMode = false
+        ),
     )
 
     override fun getDisplayName(index: Int): String {
@@ -453,5 +467,6 @@ private val previewVisitDetailUiState = VisitDetailViewModel.UiState(
     conversationList = listOf(),
     visitTypeList = listOf(),
     eventState = VisitDetailViewModel.UiEventState.Idle,
+    today = previewDate1.toLocalDate(),
     showDeleteButton = false
 )

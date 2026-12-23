@@ -56,12 +56,18 @@ internal fun RescheduledNoticeSnackbar(onDismiss: () -> Unit) {
     }
 }
 
-/** "Joseph is expecting you", or the same without a name while the householder has none. */
+/**
+ * "Joseph is expecting you", or "was" once the agreed date has passed. Leaves the name out while the
+ * householder has none.
+ */
 @Composable
-internal fun householderExpectingYou(householderName: String): String {
-    return if (householderName.isBlank()) {
-        stringResource(R.string.unnamed_householder_expecting_you)
-    } else {
-        stringResource(R.string.householder_expecting_you, householderName)
+internal fun householderExpectingYou(householderName: String, isOverdue: Boolean): String {
+    return when {
+        householderName.isBlank() && isOverdue ->
+            stringResource(R.string.unnamed_householder_was_expecting_you)
+
+        householderName.isBlank() -> stringResource(R.string.unnamed_householder_expecting_you)
+        isOverdue -> stringResource(R.string.householder_was_expecting_you, householderName)
+        else -> stringResource(R.string.householder_expecting_you, householderName)
     }
 }
