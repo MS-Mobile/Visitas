@@ -226,4 +226,12 @@
     <string name="privacy_policy_rights_body">Según la Ley General de Protección de Datos de Brasil (LGPD), puedes acceder a tus datos, corregirlos y borrarlos. Todo lo que guarda la app está en tu teléfono, donde puedes cambiarlo o borrarlo tú mismo. Para preguntar sobre informes de fallos ya enviados, escribe a %1$s.</string>
     <string name="privacy_policy_changes_heading">Cambios en esta política</string>
     <string name="privacy_policy_changes_body">Si esta política cambia, la app muestra aquí la nueva versión con una nueva fecha.</string>
+    <string name="agreed">Acordado</string>
+    <string name="agreed_visit_date">%1$s · Acordado</string>
+    <string name="visit_agreed">Acordado con el residente</string>
+    <string name="visit_not_agreed_hint">Actívalo cuando acuerden el horario</string>
+    <string name="householder_expecting_you">%1$s te espera</string>
+    <string name="unnamed_householder_expecting_you">El residente te espera</string>
+    <string name="agreed_visit_reschedule_note">La nueva fecha empieza como no acordada.</string>
+    <string name="agreed_visit_rescheduled_notice">Avisa al residente que la visita se reprogramó</string>
 </resources>

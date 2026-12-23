@@ -6,6 +6,7 @@ import com.msmobile.visitas.R
 import com.msmobile.visitas.conversation.Conversation
 import com.msmobile.visitas.conversation.ConversationRepository
 import com.msmobile.visitas.extension.containsAllWords
+import com.msmobile.visitas.extension.isSameMinuteAs
 import com.msmobile.visitas.extension.split
 import com.msmobile.visitas.extension.subListInclusive
 import com.msmobile.visitas.householder.Householder
@@ -98,6 +99,7 @@ class VisitDetailViewModel
             )
 
             is UiEvent.VisitDoneChanged -> visitDoneChanged(uiEvent.value, uiEvent.visit)
+            is UiEvent.VisitAgreedChanged -> visitAgreedChanged(uiEvent.value, uiEvent.visit)
             is UiEvent.VisitDateClicked -> visitDateClicked(uiEvent.visit)
             is UiEvent.VisitDateAccepted -> visitDateAccepted(uiEvent.visit, uiEvent.dateTime)
             is UiEvent.RemoveVisitClicked -> removeVisitClicked(uiEvent.visit)
@@ -148,6 +150,7 @@ class VisitDetailViewModel
             UiEvent.ClearNotesClicked -> clearNotesClicked()
             UiEvent.ExpandNotesClicked -> expandNotesClicked()
             UiEvent.SnackbarDismissed -> snackbarDismissed()
+            UiEvent.RescheduledNoticeDismissed -> rescheduledNoticeDismissed()
             UiEvent.LocationRationaleAccepted -> handleLocationRationaleAccepted()
             UiEvent.LocationRationaleDismissed -> handleLocationRationaleDismissed()
             UiEvent.LocationPermissionGranted -> handleLocationPermissionGranted()
@@ -166,6 +169,10 @@ class VisitDetailViewModel
         newState {
             copy(eventState = UiEventState.Idle)
         }
+    }
+
+    private fun rescheduledNoticeDismissed() {
+        newState { copy(showRescheduledNotice = false) }
     }
 
     private fun copyVisitDataClicked() {
@@ -669,16 +676,43 @@ class VisitDetailViewModel
         }
     }
 
-    private fun visitDateAccepted(visit: VisitState, dateTime: LocalDateTime) {
+    private fun visitAgreedChanged(value: Boolean, visit: VisitState) {
         newState {
             val updatedList = visitList.toMutableList().apply {
                 replaceById(
-                    visit.copy(editable = visit.editable.copy(date = dateTime))
+                    visit.copy(editable = visit.editable.copy(isAgreed = value))
+                )
+            }
+            copy(
+                visitList = updatedList,
+                eventState = UiEventState.Idle,
+                // Agreeing on the new time means the householder already knows about it.
+                showRescheduledNotice = showRescheduledNotice && !value
+            )
+        }
+    }
+
+    /**
+     * The householder agreed to the old time, not the new one, so moving an agreed visit clears the
+     * agreement and reminds the user to tell them. Accepting the same time again changes nothing.
+     */
+    private fun visitDateAccepted(visit: VisitState, dateTime: LocalDateTime) {
+        val breaksAgreement = visit.isAgreed && !dateTime.isSameMinuteAs(visit.date)
+        newState {
+            val updatedList = visitList.toMutableList().apply {
+                replaceById(
+                    visit.copy(
+                        editable = visit.editable.copy(
+                            date = dateTime,
+                            isAgreed = visit.isAgreed && !breaksAgreement
+                        )
+                    )
                 )
             }.revalidatePendingVisits(householder)
             copy(
                 visitList = updatedList,
-                eventState = UiEventState.Idle
+                eventState = UiEventState.Idle,
+                showRescheduledNotice = showRescheduledNotice || breaksAgreement
             )
         }
     }
@@ -832,7 +866,7 @@ class VisitDetailViewModel
         val householderIsDraft = _uiState.value.householder.isDraft
 
         newState {
-            copy(eventState = UiEventState.Idle)
+            copy(eventState = UiEventState.Idle, showRescheduledNotice = false)
         }
 
         viewModelScope.launch(dispatchers.io) {
@@ -1382,7 +1416,8 @@ class VisitDetailViewModel
                 date = date,
                 isDone = isDone,
                 orderIndex = orderIndex,
-                visitType = visitType.asState
+                visitType = visitType.asState,
+                isAgreed = isAgreed
             ),
             householderId = householderId,
             canBeRemoved = isAllowedRemoveVisit(orderIndex),
@@ -1485,7 +1520,8 @@ class VisitDetailViewModel
             orderIndex = orderIndex,
             visitType = visitType.type,
             nextConversationId = nextConversationSuggestion?.id,
-            calendarEventId = calendarEventId
+            calendarEventId = calendarEventId,
+            isAgreed = isAgreed
         )
     }
 
@@ -1579,6 +1615,7 @@ class VisitDetailViewModel
         val isDone get() = editable.isDone
         val orderIndex get() = editable.orderIndex
         val visitType get() = editable.visitType
+        val isAgreed get() = editable.isAgreed
     }
 
     data class ConversationState(
@@ -1654,7 +1691,8 @@ class VisitDetailViewModel
         val date: LocalDateTime,
         val isDone: Boolean,
         val orderIndex: Int,
-        val visitType: VisitTypeState
+        val visitType: VisitTypeState,
+        val isAgreed: Boolean = false
     )
 
     private data class EditableDataSnapshot(
@@ -1675,6 +1713,7 @@ class VisitDetailViewModel
         ) : UiEvent()
 
         data class VisitDoneChanged(val visit: VisitState, val value: Boolean) : UiEvent()
+        data class VisitAgreedChanged(val visit: VisitState, val value: Boolean) : UiEvent()
         data class VisitDateClicked(val visit: VisitState) : UiEvent()
         data class VisitDateAccepted(val visit: VisitState, val dateTime: LocalDateTime) : UiEvent()
         data class RemoveVisitClicked(val visit: VisitState) : UiEvent()
@@ -1721,6 +1760,7 @@ class VisitDetailViewModel
         data object ClearNotesClicked : UiEvent()
         data object ExpandNotesClicked : UiEvent()
         data object SnackbarDismissed : UiEvent()
+        data object RescheduledNoticeDismissed : UiEvent()
         data object LocationRationaleAccepted : UiEvent()
         data object LocationRationaleDismissed : UiEvent()
         data object LocationPermissionGranted : UiEvent()
@@ -1761,7 +1801,8 @@ class VisitDetailViewModel
         val showLocationPermissionDialog: Boolean = false,
         val showAddVisitToCalendarMessage: Boolean = false,
         val showPhoneInputDialog: Boolean = false,
-        val showPhoneOptionsSheet: Boolean = false
+        val showPhoneOptionsSheet: Boolean = false,
+        val showRescheduledNotice: Boolean = false
     ) {
         val hasDrafts: Boolean
             get() = householder.isDraft || visitList.any { !it.wasRemoved && it.isDraft }

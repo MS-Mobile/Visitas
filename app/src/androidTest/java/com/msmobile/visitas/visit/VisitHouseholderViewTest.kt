@@ -87,6 +87,17 @@ class VisitHouseholderViewTest {
         assertTrue("A householder-only draft must set hasDrafts", row.hasDrafts)
     }
 
+    @Test
+    fun isAgreed_reflectsTheLatestVisit() = runTest {
+        val householderId = UUID.randomUUID()
+        database.householderDao().save(householder(householderId, isDraft = false))
+        database.visitDao().save(visit(householderId, date = NOW, isDraft = false).copy(isAgreed = true))
+
+        val row = database.visitHouseholderDao().getAll().first { it.householderId == householderId }
+
+        assertTrue("An agreed latest visit must set isAgreed", row.isAgreed)
+    }
+
     private fun householder(id: UUID, isDraft: Boolean) = Householder(
         id = id,
         name = "Test Householder",

@@ -7,6 +7,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.msmobile.visitas.extension.containsAllWords
+import com.msmobile.visitas.extension.isSameMinuteAs
 import com.msmobile.visitas.preference.PreferenceRepository
 import com.msmobile.visitas.privacy.PrivacyPreferences
 import com.msmobile.visitas.routing.RouteOptimizer
@@ -172,6 +173,7 @@ constructor(
             is UiEvent.VisitMapSheetDismissed -> handleVisitMapSheetDismissed()
             is UiEvent.AddressOptionsClicked -> handleAddressOptionsClicked(uiEvent.visit)
             is UiEvent.AddressOptionsDismissed -> handleAddressOptionsDismissed()
+            is UiEvent.RescheduledNoticeDismissed -> handleRescheduledNoticeDismissed()
         }
     }
 
@@ -270,24 +272,35 @@ constructor(
         }
     }
 
+    /**
+     * The householder agreed to the old time, not the new one, so moving an agreed visit clears the
+     * agreement and reminds the user to tell them. Picking the same time again changes nothing.
+     */
     private fun rescheduleVisit(visit: VisitHouseholderState, date: LocalDateTime) {
+        val isMoving = !date.isSameMinuteAs(visit.date)
         newState {
             val visitList = visitList.toMutableList().apply {
                 set(
                     indexOf(visit),
                     visit.copy(
                         date = date,
+                        isAgreed = visit.isAgreed && !isMoving,
                         hasToBeRescheduled = hasToBeRescheduled(date, visit.isDone),
                         isPendingVisitMenuExpanded = false
                     )
                 )
             }
             copy(
-                visitList = visitList
+                visitList = visitList,
+                showRescheduledNotice = showRescheduledNotice || (visit.isAgreed && isMoving)
             )
         }
         viewModelScope.launch(dispatchers.io) {
-            val visitModel = visitRepository.getById(visit.visitId).copy(date = date)
+            val storedVisit = visitRepository.getById(visit.visitId)
+            val visitModel = storedVisit.copy(
+                date = date,
+                isAgreed = storedVisit.isAgreed && !isMoving
+            )
             val preference = preferenceRepository.get()
             val calendarEventId = if (preference.addVisitsToCalendar) {
                 syncVisitCalendarEvent(
@@ -502,6 +515,12 @@ constructor(
     private fun handleAddressOptionsDismissed() {
         newState {
             copy(addressOptionsSheet = null)
+        }
+    }
+
+    private fun handleRescheduledNoticeDismissed() {
+        newState {
+            copy(showRescheduledNotice = false)
         }
     }
 
@@ -865,6 +884,7 @@ constructor(
                 type = type,
                 householderNeighborhood = householderNeighborhood,
                 householderCity = householderCity,
+                isAgreed = isAgreed,
                 householderAddressDistance = AddressProvider.AddressDistance.NoData,
                 hide = false
             )
@@ -936,6 +956,7 @@ constructor(
         data class PendingVisitMenuClicked(val visit: VisitHouseholderState) : UiEvent()
         data class AddressOptionsClicked(val visit: VisitHouseholderState) : UiEvent()
         data object AddressOptionsDismissed : UiEvent()
+        data object RescheduledNoticeDismissed : UiEvent()
         data class RescheduleVisitToday(val visit: VisitHouseholderState) : UiEvent()
         data class RescheduleVisitTomorrow(val visit: VisitHouseholderState) : UiEvent()
         data class RescheduleVisitNextDayOfWeek(val visit: VisitHouseholderState) : UiEvent()
@@ -984,6 +1005,7 @@ constructor(
         val type: VisitType,
         val householderNeighborhood: String? = null,
         val householderCity: String? = null,
+        val isAgreed: Boolean = false,
     )
 
     sealed interface PreviewBackupFileState {
@@ -1021,7 +1043,8 @@ constructor(
         val visitMapEngine: VisitMapEngineOption = VisitMapEngineOption.MapLibre,
         val addressOptionsSheet: HouseholderAddressState.Data? = null,
         val isTrackingLocation: Boolean = false,
-        val isOnlineMapEnabled: Boolean = true
+        val isOnlineMapEnabled: Boolean = true,
+        val showRescheduledNotice: Boolean = false
     ) {
         /**
          * Whether the list is split by period of the day rather than by date. Only a single-day

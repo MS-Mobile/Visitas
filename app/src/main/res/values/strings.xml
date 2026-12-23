@@ -226,4 +226,12 @@
     <string name="privacy_policy_rights_body">Under Brazil\'s General Data Protection Law (LGPD) you can access, correct and delete your data. Everything the app stores is on your phone, where you can change or delete it yourself. To ask about crash reports already sent, write to %1$s.</string>
     <string name="privacy_policy_changes_heading">Changes to this policy</string>
     <string name="privacy_policy_changes_body">If this policy changes, the app shows the new version here with a new date.</string>
+    <string name="agreed">Agreed</string>
+    <string name="agreed_visit_date">%1$s · Agreed</string>
+    <string name="visit_agreed">Agreed with the householder</string>
+    <string name="visit_not_agreed_hint">Turn on once you both settle the time</string>
+    <string name="householder_expecting_you">%1$s is expecting you</string>
+    <string name="unnamed_householder_expecting_you">The householder is expecting you</string>
+    <string name="agreed_visit_reschedule_note">A new date starts as not agreed.</string>
+    <string name="agreed_visit_rescheduled_notice">Make sure the householder knows the visit was rescheduled</string>
 </resources>

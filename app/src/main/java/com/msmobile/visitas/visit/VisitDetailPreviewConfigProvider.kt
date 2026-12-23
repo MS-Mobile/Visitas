@@ -298,6 +298,31 @@ internal class VisitDetailPreviewConfigProvider :
             ),
             isDarkMode = false
         ),
+        VisitDetailPreviewConfig(
+            configName = "Agreed Visit",
+            mainActivityUiState = previewMainActivityUiState,
+            householderId = UUID.randomUUID(),
+            uiState = previewVisitDetailUiState.copy(
+                visitList = listOf(
+                    previewReturnVisit.copy(
+                        editable = previewReturnVisit.editable.copy(isAgreed = true)
+                    )
+                )
+            ),
+            isDarkMode = false
+        ),
+        VisitDetailPreviewConfig(
+            configName = "Agreed Visit Rescheduled Notice",
+            mainActivityUiState = previewMainActivityUiState,
+            householderId = UUID.randomUUID(),
+            uiState = previewVisitDetailUiState.copy(
+                visitList = listOf(
+                    previewReturnVisit
+                ),
+                showRescheduledNotice = true
+            ),
+            isDarkMode = false
+        ),
     )
 
     override fun getDisplayName(index: Int): String {

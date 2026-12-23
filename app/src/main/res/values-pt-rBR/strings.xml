@@ -225,4 +225,12 @@
     <string name="privacy_policy_rights_body">Pela Lei Geral de Proteção de Dados (LGPD), você pode acessar, corrigir e apagar seus dados. Tudo o que o app guarda está no seu celular, onde você mesmo pode alterar ou apagar. Para perguntar sobre relatórios de falhas já enviados, escreva para %1$s.</string>
     <string name="privacy_policy_changes_heading">Mudanças nesta política</string>
     <string name="privacy_policy_changes_body">Se esta política mudar, o app mostra a nova versão aqui, com uma nova data.</string>
+    <string name="agreed">Combinado</string>
+    <string name="agreed_visit_date">%1$s · Combinado</string>
+    <string name="visit_agreed">Combinado com o morador</string>
+    <string name="visit_not_agreed_hint">Ative quando vocês combinarem o horário</string>
+    <string name="householder_expecting_you">%1$s está esperando você</string>
+    <string name="unnamed_householder_expecting_you">O morador está esperando você</string>
+    <string name="agreed_visit_reschedule_note">A nova data começa como não combinada.</string>
+    <string name="agreed_visit_rescheduled_notice">Avise o morador de que a visita foi reagendada</string>
 </resources>
