@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Message
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DoneOutline
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Handshake
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.TravelExplore
@@ -60,6 +62,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Snackbar
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -80,7 +83,9 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
@@ -211,7 +216,13 @@ private fun VisitDetailScreenContent(
             onEvent(VisitDetailViewModel.UiEvent.LocationRationaleAccepted)
         }
     )
-    if (uiState.showAddVisitToCalendarMessage) {
+    if (uiState.showRescheduledNotice) {
+        RescheduledNoticeSnackbar(
+            onDismiss = {
+                onEvent(VisitDetailViewModel.UiEvent.RescheduledNoticeDismissed)
+            }
+        )
+    } else if (uiState.showAddVisitToCalendarMessage) {
         AddVisitToCalendarSnackbar(
             modifier = Modifier.snackbarPadding(),
             onLearnMore = {
@@ -380,6 +391,7 @@ private fun VisitDetail(
                 ) {
                     VisitItem(
                         visit = visit,
+                        householderName = uiState.householder.name,
                         conversationList = uiState.conversationList,
                         visitTypeList = uiState.visitTypeList,
                         onEvent = onEvent
@@ -812,6 +824,7 @@ private fun PreferredTimeDropdown(
 @Composable
 private fun LazyItemScope.VisitItem(
     visit: VisitDetailViewModel.VisitState,
+    householderName: String,
     conversationList: List<VisitDetailViewModel.ConversationState>,
     visitTypeList: List<VisitDetailViewModel.VisitTypeState>,
     onEvent: (VisitDetailViewModel.UiEvent) -> Unit
@@ -868,6 +881,12 @@ private fun LazyItemScope.VisitItem(
                 style = MaterialTheme.typography.bodySmall
             )
         }
+        HorizontalDivider()
+        VisitAgreedRow(
+            visit = visit,
+            householderName = householderName,
+            onEvent = onEvent
+        )
         HorizontalDivider()
         VisitTypeDropdownList(
             modifier = Modifier.fillMaxWidth(),
@@ -1046,6 +1065,73 @@ private fun LazyItemScope.VisitSubjectDropdownList(
                 }
             }
         }
+    }
+}
+
+/** Tells a time settled with the householder, which has to be kept, from one the user just planned. */
+@Composable
+private fun VisitAgreedRow(
+    visit: VisitDetailViewModel.VisitState,
+    householderName: String,
+    onEvent: (VisitDetailViewModel.UiEvent) -> Unit
+) {
+    val containerColor = if (visit.isAgreed) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainer
+    }
+    val titleColor = if (visit.isAgreed) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+    val supportingColor = if (visit.isAgreed) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val supportingText = when {
+        // Nobody is waiting for a visit that already happened.
+        visit.isDone -> null
+        visit.isAgreed -> householderExpectingYou(householderName)
+        else -> stringResource(R.string.visit_not_agreed_hint)
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = TextFieldDefaults.MinHeight)
+            .background(containerColor)
+            .toggleable(
+                value = visit.isAgreed,
+                role = Role.Switch,
+                onValueChange = { value ->
+                    onEvent(VisitDetailViewModel.UiEvent.VisitAgreedChanged(visit, value))
+                }
+            )
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Handshake,
+            contentDescription = null,
+            tint = supportingColor
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.visit_agreed),
+                color = titleColor,
+                fontWeight = if (visit.isAgreed) FontWeight.Bold else null
+            )
+            if (supportingText != null) {
+                Text(
+                    text = supportingText,
+                    color = supportingColor,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+        }
+        Switch(checked = visit.isAgreed, onCheckedChange = null)
     }
 }
 

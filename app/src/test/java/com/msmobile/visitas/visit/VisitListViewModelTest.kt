@@ -982,6 +982,76 @@ class VisitListViewModelTest {
         assertFalse(viewModel.uiState.value.visitList.first().isPendingVisitMenuExpanded)
     }
 
+    @Test
+    fun `rescheduling an agreed visit clears the agreement and shows the notice until dismissed`() {
+        // Arrange
+        val visitRepositoryRef = MockReferenceHolder<VisitRepository>()
+        val viewModel = createViewModel(
+            now = LocalDate.of(2026, 9, 23),
+            visitRepositoryRef = visitRepositoryRef,
+            visits = listOf(
+                createVisitHouseholder(date = LocalDateTime.of(2026, 9, 23, 19, 30)).copy(isAgreed = true)
+            ),
+            storedVisitIsAgreed = true
+        )
+        viewModel.onEvent(VisitListViewModel.UiEvent.ViewCreated)
+
+        // Act
+        viewModel.rescheduleFirstVisitToItsWeekday()
+
+        // Assert
+        assertFalse(savedVisit(visitRepositoryRef).isAgreed)
+        assertTrue(viewModel.uiState.value.showRescheduledNotice)
+
+        viewModel.onEvent(VisitListViewModel.UiEvent.RescheduledNoticeDismissed)
+        assertFalse(viewModel.uiState.value.showRescheduledNotice)
+    }
+
+    @Test
+    fun `rescheduling an agreed visit to the date it already has keeps the agreement`() {
+        // Arrange
+        // Seen from the Monday, "next Wednesday" is the day the visit is already on.
+        val visitRepositoryRef = MockReferenceHolder<VisitRepository>()
+        val viewModel = createViewModel(
+            now = LocalDate.of(2026, 9, 21),
+            visitRepositoryRef = visitRepositoryRef,
+            visits = listOf(
+                createVisitHouseholder(date = LocalDateTime.of(2026, 9, 23, 19, 30)).copy(isAgreed = true)
+            ),
+            storedVisitIsAgreed = true
+        )
+        viewModel.onEvent(VisitListViewModel.UiEvent.ViewCreated)
+
+        // Act
+        viewModel.rescheduleFirstVisitToItsWeekday()
+
+        // Assert
+        assertTrue(savedVisit(visitRepositoryRef).isAgreed)
+        assertFalse(viewModel.uiState.value.showRescheduledNotice)
+    }
+
+    @Test
+    fun `rescheduling a visit that was not agreed shows no notice`() {
+        // Arrange
+        val viewModel = createViewModel(
+            now = LocalDate.of(2026, 9, 23),
+            visits = listOf(createVisitHouseholder(date = LocalDateTime.of(2026, 9, 23, 19, 30)))
+        )
+        viewModel.onEvent(VisitListViewModel.UiEvent.ViewCreated)
+
+        // Act
+        viewModel.rescheduleFirstVisitToItsWeekday()
+
+        // Assert
+        assertFalse(viewModel.uiState.value.showRescheduledNotice)
+    }
+
+    private fun savedVisit(visitRepositoryRef: MockReferenceHolder<VisitRepository>): Visit {
+        val captor = org.mockito.kotlin.argumentCaptor<Visit>()
+        org.mockito.kotlin.verifyBlocking(requireNotNull(visitRepositoryRef.value)) { save(captor.capture()) }
+        return captor.lastValue
+    }
+
     private fun VisitListViewModel.rescheduleFirstVisitToItsWeekday() {
         onEvent(VisitListViewModel.UiEvent.RescheduleVisitNextDayOfWeek(uiState.value.visitList.first()))
     }
@@ -1015,6 +1085,7 @@ class VisitListViewModelTest {
         routeOptimizerRef: MockReferenceHolder<RouteOptimizer>? = null,
         routeOptimization: suspend () -> List<RouteOptimizer.OptimizedVisit> = { emptyList() },
         onlineMapEnabled: Boolean = true,
+        storedVisitIsAgreed: Boolean = false,
     ): VisitListViewModel {
         val dispatchers = DispatcherProvider(
             io = mainDispatcherRule.dispatcher
@@ -1053,7 +1124,8 @@ class VisitListViewModelTest {
                     householderId = FIRST_HOUSEHOLDER_ID,
                     orderIndex = 0,
                     visitType = VisitType.FIRST_VISIT,
-                    nextConversationId = null
+                    nextConversationId = null,
+                    isAgreed = storedVisitIsAgreed
                 )
             }
         }

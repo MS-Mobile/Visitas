@@ -1116,6 +1116,86 @@ class VisitDetailViewModelTest {
     }
 
     @Test
+    fun `onEvent with VisitAgreedChanged updates the visit and persists it via auto save`() {
+        // Arrange
+        val visitRepositoryRef = MockReferenceHolder<VisitRepository>()
+        val viewModel = createViewModel(visitRepositoryRef = visitRepositoryRef)
+        viewModel.onEvent(VisitDetailViewModel.UiEvent.ViewCreated(householderId = HOUSEHOLDER_ID))
+        val visit = viewModel.uiState.value.visitList.first()
+
+        // Act
+        viewModel.onEvent(VisitDetailViewModel.UiEvent.VisitAgreedChanged(visit, value = true))
+        mainDispatcherRule.dispatcher.scheduler.advanceUntilIdle()
+
+        // Assert
+        assertTrue(viewModel.uiState.value.visitList.first().isAgreed)
+        val captor = org.mockito.kotlin.argumentCaptor<Visit>()
+        verifyBlocking(requireNotNull(visitRepositoryRef.value)) { save(captor.capture()) }
+        assertTrue(captor.lastValue.isAgreed)
+    }
+
+    @Test
+    fun `onEvent with VisitDateAccepted on a new date clears the agreement and shows the notice`() {
+        // Arrange
+        val viewModel = createViewModel(liveVisits = createVisitList().map { it.copy(isAgreed = true) })
+        viewModel.onEvent(VisitDetailViewModel.UiEvent.ViewCreated(householderId = HOUSEHOLDER_ID))
+        val visit = viewModel.uiState.value.visitList.first()
+
+        // Act
+        viewModel.onEvent(VisitDetailViewModel.UiEvent.VisitDateAccepted(visit, TEST_DATE_TIME.plusDays(1)))
+
+        // Assert
+        assertFalse(viewModel.uiState.value.visitList.first().isAgreed)
+        assertTrue(viewModel.uiState.value.showRescheduledNotice)
+    }
+
+    @Test
+    fun `onEvent with VisitDateAccepted on the same date keeps the agreement`() {
+        // Arrange
+        val viewModel = createViewModel(liveVisits = createVisitList().map { it.copy(isAgreed = true) })
+        viewModel.onEvent(VisitDetailViewModel.UiEvent.ViewCreated(householderId = HOUSEHOLDER_ID))
+        val visit = viewModel.uiState.value.visitList.first()
+
+        // Act
+        viewModel.onEvent(VisitDetailViewModel.UiEvent.VisitDateAccepted(visit, TEST_DATE_TIME))
+
+        // Assert
+        assertTrue(viewModel.uiState.value.visitList.first().isAgreed)
+        assertFalse(viewModel.uiState.value.showRescheduledNotice)
+    }
+
+    @Test
+    fun `onEvent with VisitDateAccepted shows no notice for a visit that was not agreed`() {
+        // Arrange
+        val viewModel = createViewModel()
+        viewModel.onEvent(VisitDetailViewModel.UiEvent.ViewCreated(householderId = HOUSEHOLDER_ID))
+        val visit = viewModel.uiState.value.visitList.first()
+
+        // Act
+        viewModel.onEvent(VisitDetailViewModel.UiEvent.VisitDateAccepted(visit, TEST_DATE_TIME.plusDays(1)))
+
+        // Assert
+        assertFalse(viewModel.uiState.value.showRescheduledNotice)
+    }
+
+    @Test
+    fun `agreeing on the new date dismisses the rescheduled notice`() {
+        // Arrange
+        val viewModel = createViewModel(liveVisits = createVisitList().map { it.copy(isAgreed = true) })
+        viewModel.onEvent(VisitDetailViewModel.UiEvent.ViewCreated(householderId = HOUSEHOLDER_ID))
+        val visit = viewModel.uiState.value.visitList.first()
+        viewModel.onEvent(VisitDetailViewModel.UiEvent.VisitDateAccepted(visit, TEST_DATE_TIME.plusDays(1)))
+        val movedVisit = viewModel.uiState.value.visitList.first()
+
+        // Act
+        viewModel.onEvent(VisitDetailViewModel.UiEvent.VisitAgreedChanged(movedVisit, value = true))
+
+        // Assert
+        assertTrue(viewModel.uiState.value.visitList.first().isAgreed)
+        assertFalse(viewModel.uiState.value.showRescheduledNotice)
+    }
+
+    @Test
     fun `onEvent with VisitDoneChanged to true clears hasVisitTimeError`() {
         // Arrange - trigger a validation error first
         val viewModel = createViewModel(visitTimeValidResult = false)

@@ -30,5 +30,7 @@ data class Visit(
     val visitType: VisitType,
     val nextConversationId: UUID?,
     val calendarEventId: Long? = null,
-    val isDraft: Boolean = false
+    val isDraft: Boolean = false,
+    /** The date and time were settled with the householder, who is expecting the visit. */
+    val isAgreed: Boolean = false
 )

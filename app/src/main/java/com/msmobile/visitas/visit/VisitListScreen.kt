@@ -27,10 +27,12 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Analytics
@@ -41,6 +43,7 @@ import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.FindInPage
 import androidx.compose.material.icons.rounded.Group
+import androidx.compose.material.icons.rounded.Handshake
 import androidx.compose.material.icons.rounded.LocalTaxi
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Map
@@ -61,6 +64,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -161,6 +165,9 @@ private val MAP_OVERLAY_PADDING = 16.dp
  * title alone would measure.
  */
 private val SECTION_HEADER_MIN_HEIGHT = 48.dp
+
+/** Wraps the agreed note, which would otherwise stretch the reschedule menu to its full length. */
+private val AGREED_NOTE_MAX_WIDTH = 180.dp
 
 @Composable
 fun VisitListScreen(
@@ -422,6 +429,13 @@ private fun VisitListScreenContent(
                 .padding(bottom = verticalFieldPadding)
                 .padding(bottom = verticalFieldPadding + floatingBarBottomPadding)
         )
+        if (visitListUiState.showRescheduledNotice) {
+            RescheduledNoticeSnackbar(
+                onDismiss = {
+                    onVisitListEvent(VisitListViewModel.UiEvent.RescheduledNoticeDismissed)
+                }
+            )
+        }
     }
 }
 
@@ -1091,12 +1105,44 @@ private fun VisitDateRow(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            modifier = Modifier.textShimmer(isLoading),
-            text = visit.date.toString(locale),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.primary
-        )
+        if (visit.isAgreed && !visit.isDone && !isLoading) {
+            AgreedVisitDate(date = visit.date.toString(locale))
+        } else {
+            Text(
+                modifier = Modifier.textShimmer(isLoading),
+                text = visit.date.toString(locale),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+    }
+}
+
+/** A solid date, so a visit the householder is expecting stands out from one merely planned. */
+@Composable
+private fun AgreedVisitDate(date: String) {
+    Surface(
+        modifier = Modifier.padding(vertical = 2.dp),
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 8.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                modifier = Modifier.size(18.dp),
+                imageVector = Icons.Rounded.Handshake,
+                contentDescription = null
+            )
+            Text(
+                text = stringResource(R.string.agreed_visit_date, date),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium
+            )
+        }
     }
 }
 
@@ -1161,6 +1207,47 @@ private fun nextDayOfWeekLabel(dayOfWeek: DayOfWeek): Int = when (dayOfWeek) {
     else -> R.string.reschedule_visit_next_day_of_week_feminine
 }
 
+/** Shown before an agreed visit is moved: someone is expecting it, and moving it ends the agreement. */
+@Composable
+private fun AgreedVisitNote(householderName: String) {
+    val contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.primaryContainer)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .widthIn(max = AGREED_NOTE_MAX_WIDTH)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                modifier = Modifier.size(18.dp),
+                imageVector = Icons.Rounded.Handshake,
+                contentDescription = null,
+                tint = contentColor
+            )
+            Text(
+                text = stringResource(R.string.agreed),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+                color = contentColor
+            )
+        }
+        Text(
+            text = householderExpectingYou(householderName),
+            style = MaterialTheme.typography.bodyMedium,
+            color = contentColor
+        )
+        Text(
+            text = stringResource(R.string.agreed_visit_reschedule_note),
+            style = MaterialTheme.typography.bodyMedium,
+            color = contentColor
+        )
+    }
+}
+
 @Composable
 private fun PendingVisitDropdown(
     visit: VisitListViewModel.VisitHouseholderState,
@@ -1176,6 +1263,9 @@ private fun PendingVisitDropdown(
             modifier = Modifier.padding(borderPadding),
             text = stringResource(id = R.string.visit_reschedule)
         )
+        if (visit.isAgreed) {
+            AgreedVisitNote(householderName = visit.householderName)
+        }
         HorizontalDivider()
         DropdownMenuItem(text = {
             Text(text = stringResource(id = R.string.reschedule_visit_today))

@@ -11,6 +11,7 @@ import java.util.UUID
         v.subject as subject,
         v.date as date,
         v.isDone as isDone,
+        v.isAgreed as isAgreed,
         (h.isDraft OR EXISTS(SELECT 1 FROM visit vd WHERE vd.householderId = v.householderId AND vd.isDraft)) as hasDrafts,
         v.householderId as householderId,
         v.visitType as type,
@@ -46,4 +47,5 @@ data class VisitHouseholder(
     val householderLongitude: Double?,
     val householderNeighborhood: String? = null,
     val householderCity: String? = null,
+    val isAgreed: Boolean = false,
 )
