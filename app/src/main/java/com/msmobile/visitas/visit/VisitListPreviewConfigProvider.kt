@@ -234,6 +234,37 @@ internal class VisitListPreviewConfigProvider : PreviewParameterProvider<VisitLi
             visitListUiState = previewVisitListUiState.copy(
                 showRescheduledNotice = true
             )
+        ),
+        VisitListPreviewConfig(
+            configName = "Agreed visit overdue",
+            mainActivityUiState = previewMainActivityUiState,
+            summaryUiState = previewSummaryUiState,
+            visitListUiState = previewVisitListUiState.copy(
+                visitList = listOf(
+                    previewVisitListUiState.visitList[0].copy(
+                        isAgreed = true,
+                        hasToBeRescheduled = true
+                    ),
+                    previewVisitListUiState.visitList[1],
+                    previewVisitListUiState.visitList[2].copy(isAgreed = true),
+                )
+            )
+        ),
+        VisitListPreviewConfig(
+            configName = "Agreed visit overdue menu expanded",
+            mainActivityUiState = previewMainActivityUiState,
+            summaryUiState = previewSummaryUiState,
+            visitListUiState = previewVisitListUiState.copy(
+                visitList = listOf(
+                    previewVisitListUiState.visitList[0].copy(
+                        isAgreed = true,
+                        hasToBeRescheduled = true,
+                        isPendingVisitMenuExpanded = true
+                    ),
+                    previewVisitListUiState.visitList[1],
+                    previewVisitListUiState.visitList[2].copy(isAgreed = true),
+                )
+            )
         )
     )
 

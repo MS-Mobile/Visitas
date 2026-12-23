@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
 import javax.inject.Inject
@@ -72,7 +73,8 @@ class VisitDetailViewModel
             visitList = emptyList(),
             conversationList = emptyList(),
             visitTypeList = emptyList(),
-            eventState = UiEventState.Idle
+            eventState = UiEventState.Idle,
+            today = dateTimeProvider.nowLocalDateTime().toLocalDate()
         )
     )
     private var conversations: List<Conversation> = listOf()
@@ -1796,6 +1798,7 @@ class VisitDetailViewModel
         val conversationList: List<ConversationState>,
         val visitTypeList: List<VisitTypeState>,
         val eventState: UiEventState,
+        val today: LocalDate,
         val showDeleteButton: Boolean = false,
         val showLocationRationale: Boolean = false,
         val showLocationPermissionDialog: Boolean = false,
@@ -1806,6 +1809,11 @@ class VisitDetailViewModel
     ) {
         val hasDrafts: Boolean
             get() = householder.isDraft || visitList.any { !it.wasRemoved && it.isDraft }
+
+        /** Matches the past due filter of the visit list: a visit is not overdue until its day is over. */
+        fun isOverdue(visit: VisitState): Boolean {
+            return !visit.isDone && visit.date.toLocalDate().isBefore(today)
+        }
     }
 
     companion object {
