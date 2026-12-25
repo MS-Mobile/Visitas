@@ -12,3 +12,7 @@ app/src/main/assets/map/maplibre/maplibre-gl*.mjs -text
 app/src/main/assets/map/maplibre/maplibre-gl.css  -text
 app/src/main/assets/map/leaflet/leaflet-*.js      -text
 app/src/main/assets/map/leaflet/leaflet-*.css     -text
+
+# Keep the bundled MapLibre files out of GitHub's language statistics: they outweigh our Kotlin
+# and made the repository show up as JavaScript. Leaflet is already excluded by default.
+app/src/main/assets/map/maplibre/** linguist-vendored
