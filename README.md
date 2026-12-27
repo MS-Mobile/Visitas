@@ -61,7 +61,8 @@ com.msmobile.visitas/
 See [GUIDELINES.md](.github/GUIDELINES.md) for detailed development conventions and patterns.
 
 The screenshots above are curated from the Compose screenshot-test reference
-renders. After changing a screen, refresh them with:
+renders, following the selection rules in [AGENTS.md](AGENTS.md#readme-gallery-the-showcase-catalog).
+After changing a screen, refresh them with:
 
 ```
 ./gradlew :app:updateDebugScreenshotTest   # regenerate reference renders

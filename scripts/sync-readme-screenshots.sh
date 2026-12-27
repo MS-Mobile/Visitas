@@ -21,6 +21,8 @@
 #   ConversationListPreviewConfigProvider.kt /
 #   ConversationDetailPreviewConfigProvider.kt / SettingsPreviewConfigProvider.kt
 # If you reorder those providers, update the indices here to match.
+#
+# Which screens belong in the gallery: see "README Gallery" in AGENTS.md.
 
 set -eu
 
