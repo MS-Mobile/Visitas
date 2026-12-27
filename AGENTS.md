@@ -208,6 +208,33 @@ PNGs in `app/src/screenshotTestDebug/reference/`. The PR build runs `validateDeb
   (`.github/workflows/regenerate-screenshots.yml`, runs `updateDebugScreenshotTest`), dispatched
   per branch. Dispatch it after any intended UI change so `validateDebugScreenshotTest` passes.
 
+### README Gallery (the "showcase catalog")
+The `## Screenshots` grid in `README.md` shows curated copies of the light-theme reference PNGs.
+`scripts/sync-readme-screenshots.sh` holds the selection (its `MANIFEST`) and writes
+`docs/screenshots/`; never edit those images by hand.
+
+**Selection rules**
+- One shot per main feature, about 8 in total, in rows of 4 (`width="200"`). Enough to highlight
+  what the app does, never overwhelming: to add a feature at the limit, replace or merge a weaker shot.
+- Pick the preview variant that shows the feature in use, with realistic data (e.g. the "Agreed" and
+  "Overdue" pills), not the empty or default state. Index 0 is often the wrong choice.
+- No near-duplicates (a list beside its own detail) and no minor states: loading, errors, snackbars,
+  permission prompts, drafts, dark mode.
+- Captions name the feature in 1–4 words, and the `alt` text matches the caption.
+
+**To update it**
+1. Check what shipped since the gallery last changed:
+   `git log --oneline "$(git log -1 --format=%H -- docs/screenshots)"..HEAD -- app/src/main`.
+   A new user-facing feature needs a shot, or a variant that shows it in an existing one.
+2. Find the variant in the `*PreviewConfigProvider.kt` files and open its reference PNG to confirm
+   the index. Several `@PreviewTest` methods can share one test directory, each with its own indices.
+3. Edit the `MANIFEST` row and the README grid together, and delete any `docs/screenshots/` file no
+   longer listed (the script only adds and overwrites).
+4. Run `sh scripts/sync-readme-screenshots.sh` and look at every resulting image.
+
+If no preview shows the feature, add a variant first (see Screenshot Tests above). The map has no
+preview, so it is not in the gallery.
+
 ## Tech Debt
 Tech-debt and code-smell findings are tracked **as GitHub issues** labeled `tech-debt` (plus `bug`
 for live defects) — deliberately not as a committed markdown registry. Query the live label for the
