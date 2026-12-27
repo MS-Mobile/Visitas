@@ -56,11 +56,12 @@ while IFS='|' read -r name dir method index; do
 	echo "  + $name"
 done <<'MANIFEST'
 visit-list.png|visit/VisitListScreenshotTest|VisitListScreenPreviewTest|20
+visit-list-summary.png|visit/VisitListScreenshotTest|VisitListScreenPreviewTest|2
 visit-list-address-options.png|visit/VisitListScreenshotTest|VisitListScreenPreviewTest|9
 visit-detail.png|visit/VisitDetailScreenshotTest|VisitDetailScreenPreviewTest|20
 visit-phone-options.png|visit/VisitDetailScreenshotTest|VisitDetailScreenPreviewTest|14
-conversation-list.png|conversation/ConversationListScreenshotTest|ConversationListScreenPreviewTest|0
 conversation-detail.png|conversation/ConversationDetailScreenshotTest|ConversationDetailScreenPreviewTest|0
+settings-calendar.png|settings/SettingsScreenshotTest|CalendarSettingsScreenPreviewTest|3
 settings.png|settings/SettingsScreenshotTest|SettingsScreenPreviewTest|0
 MANIFEST
 
