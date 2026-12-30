@@ -6,21 +6,13 @@ An Android application for managing visits and householder records.
 
 ## Screenshots
 
-|                                 Visit list                                 |                                         Visit list address options                                         |
-|:--------------------------------------------------------------------------:|:----------------------------------------------------------------------------------------------------------:|
-| <img src="docs/screenshots/visit-list.png" width="240" alt="Visit list" /> | <img src="docs/screenshots/visit-list-address-options.png" width="240" alt="Visit list address options" /> |
+| Agreed and overdue visits | Monthly summary | Directions | Visit detail |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/screenshots/visit-list.png" width="200" alt="Agreed and overdue visits" /> | <img src="docs/screenshots/visit-list-summary.png" width="200" alt="Monthly summary" /> | <img src="docs/screenshots/visit-list-address-options.png" width="200" alt="Directions" /> | <img src="docs/screenshots/visit-detail.png" width="200" alt="Visit detail" /> |
 
-|                                  Visit detail                                  |                                  Visit detail phone options                                  |
-|:------------------------------------------------------------------------------:|:--------------------------------------------------------------------------------------------:|
-| <img src="docs/screenshots/visit-detail.png" width="240" alt="Visit detail" /> | <img src="docs/screenshots/visit-phone-options.png" width="240" alt="Visit phone options" /> |
-
-|                                    Conversation list                                     |                                     Conversation detail                                      |
-|:----------------------------------------------------------------------------------------:|:--------------------------------------------------------------------------------------------:|
-| <img src="docs/screenshots/conversation-list.png" width="240" alt="Conversation list" /> | <img src="docs/screenshots/conversation-detail.png" width="240" alt="Conversation detail" /> |
-
-|                                Settings                                | 
-|:----------------------------------------------------------------------:|
-| <img src="docs/screenshots/settings.png" width="240" alt="Settings" /> |                                                                                           
+| Call or message | Conversations | Calendar sync | Settings |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/screenshots/visit-phone-options.png" width="200" alt="Call or message" /> | <img src="docs/screenshots/conversation-detail.png" width="200" alt="Conversations" /> | <img src="docs/screenshots/settings-calendar.png" width="200" alt="Calendar sync" /> | <img src="docs/screenshots/settings.png" width="200" alt="Settings" /> |
 
 ## Tech Stack
 
@@ -69,7 +61,8 @@ com.msmobile.visitas/
 See [GUIDELINES.md](.github/GUIDELINES.md) for detailed development conventions and patterns.
 
 The screenshots above are curated from the Compose screenshot-test reference
-renders. After changing a screen, refresh them with:
+renders, following the selection rules in [AGENTS.md](AGENTS.md#readme-gallery-the-showcase-catalog).
+After changing a screen, refresh them with:
 
 ```
 ./gradlew :app:updateDebugScreenshotTest   # regenerate reference renders

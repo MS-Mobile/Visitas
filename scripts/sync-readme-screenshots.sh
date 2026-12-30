@@ -21,6 +21,8 @@
 #   ConversationListPreviewConfigProvider.kt /
 #   ConversationDetailPreviewConfigProvider.kt / SettingsPreviewConfigProvider.kt
 # If you reorder those providers, update the indices here to match.
+#
+# Which screens belong in the gallery: see "README Gallery" in AGENTS.md.
 
 set -eu
 
@@ -55,12 +57,13 @@ while IFS='|' read -r name dir method index; do
 	cp "$1" "$DEST/$name"
 	echo "  + $name"
 done <<'MANIFEST'
-visit-list.png|visit/VisitListScreenshotTest|VisitListScreenPreviewTest|0
+visit-list.png|visit/VisitListScreenshotTest|VisitListScreenPreviewTest|20
+visit-list-summary.png|visit/VisitListScreenshotTest|VisitListScreenPreviewTest|2
 visit-list-address-options.png|visit/VisitListScreenshotTest|VisitListScreenPreviewTest|9
-visit-detail.png|visit/VisitDetailScreenshotTest|VisitDetailScreenPreviewTest|0
+visit-detail.png|visit/VisitDetailScreenshotTest|VisitDetailScreenPreviewTest|20
 visit-phone-options.png|visit/VisitDetailScreenshotTest|VisitDetailScreenPreviewTest|14
-conversation-list.png|conversation/ConversationListScreenshotTest|ConversationListScreenPreviewTest|0
 conversation-detail.png|conversation/ConversationDetailScreenshotTest|ConversationDetailScreenPreviewTest|0
+settings-calendar.png|settings/SettingsScreenshotTest|CalendarSettingsScreenPreviewTest|3
 settings.png|settings/SettingsScreenshotTest|SettingsScreenPreviewTest|0
 MANIFEST
 
